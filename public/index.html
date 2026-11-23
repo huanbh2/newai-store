@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NewAI Store - Cửa Hàng Thiết Bị & Giải Pháp AI Đỉnh Cao</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef6ff',
+              100: '#d9eaff',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#0f172a'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased flex flex-col min-h-screen">
+
+  <!-- Top Announcement Bar -->
+  <div class="bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-600 text-white text-xs sm:text-sm py-2 px-4 text-center font-medium shadow-sm">
+    🎉 Khai trương cửa hàng NewAI Store (newai.id.vn) - Nhập mã <span class="bg-white/20 px-2 py-0.5 rounded font-bold underline cursor-pointer" onclick="copyVoucher('NEWAI2026')">NEWAI2026</span> giảm ngay 10%! Miễn phí vận chuyển đơn từ 2 triệu.
+  </div>
+
+  <!-- Header / Navigation -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 transition-all">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20 gap-4">
+        
+        <!-- Logo -->
+        <a href="#" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/30 group-hover:scale-105 transition">
+            <i data-lucide="cpu" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-xl sm:text-2xl tracking-tight bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
+              NewAI Store
+            </div>
+            <div class="text-[10px] text-slate-500 font-semibold tracking-wider uppercase -mt-1">newai.id.vn</div>
+          </div>
+        </a>
+
+        <!-- Search Bar -->
+        <div class="hidden md:flex flex-1 max-w-lg mx-6 relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input 
+            type="text" 
+            id="searchInput"
+            placeholder="Tìm kiếm kính thông minh, loa AI, robot..." 
+            class="w-full pl-10 pr-4 py-2 bg-slate-100 hover:bg-slate-200/80 focus:bg-white text-sm rounded-full border border-transparent focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+          >
+          <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-2 sm:gap-4">
+          <!-- Order Lookup Button -->
+          <button onclick="openTrackOrderModal()" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition">
+            <i data-lucide="package-search" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Tra cứu đơn</span>
+          </button>
+
+          <!-- Cart Button -->
+          <button onclick="toggleCartDrawer()" class="relative flex items-center justify-center p-2.5 sm:px-4 sm:py-2 bg-slate-900 hover:bg-blue-600 text-white rounded-xl shadow-sm hover:shadow-md transition">
+            <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+            <span class="hidden sm:inline ml-2 text-sm font-semibold">Giỏ hàng</span>
+            <span id="cartCountBadge" class="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">0</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Mobile Search (Small Screen) -->
+      <div class="md:hidden pb-3">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input 
+            type="text" 
+            id="mobileSearchInput"
+            placeholder="Tìm kiếm thiết bị AI..." 
+            class="w-full pl-10 pr-4 py-2 bg-slate-100 text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="relative overflow-hidden bg-gradient-to-b from-blue-50/60 to-white py-12 sm:py-16 border-b border-slate-100">
+    <div class="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))] pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        
+        <div class="lg:col-span-7 space-y-5 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100/80 text-blue-700 text-xs font-semibold tracking-wide uppercase">
+            <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+            Kỷ Nguyên Trí Tuệ Nhân Tạo 2026
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]">
+            Nâng Tầm Cuộc Sống Với <span class="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Thiết Bị Công Nghệ AI</span>
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600 max-w-xl mx-auto lg:mx-0">
+            Khám phá bộ sưu tập kính AR thông minh, loa trợ lý giọng nói GPT-4o tiếng Việt, robot dọn dẹp AI và bản quyền phần mềm chính hãng tại <strong>newai.id.vn</strong>.
+          </p>
+          <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+            <a href="#productsSection" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition">
+              Khám phá sản phẩm
+            </a>
+            <button onclick="copyVoucher('NEWAI2026')" class="px-5 py-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold rounded-xl transition flex items-center gap-2">
+              <i data-lucide="ticket-percent" class="w-4 h-4 text-purple-600"></i>
+              Lấy mã giảm 10%
+            </button>
+          </div>
+        </div>
+
+        <!-- Hero Highlights Box -->
+        <div class="lg:col-span-5 grid grid-cols-2 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <i data-lucide="zap" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm">Giao Hàng Siêu Tốc</h4>
+            <p class="text-xs text-slate-500">Nhận hàng trong 2-4h tại nội thành hoặc 1-2 ngày toàn quốc.</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm">Bảo Hành 1 Đổi 1</h4>
+            <p class="text-xs text-slate-500">Chính hãng 12-24 tháng, đổi mới ngay trong 30 ngày đầu.</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
+            <div class="w-10 h-10 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+              <i data-lucide="qr-code" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm">VietQR Tiện Lợi</h4>
+            <p class="text-xs text-slate-500">Quét mã chuyển khoản tức thì, xác nhận đơn hàng tự động.</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="headset" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm">Hỗ Trợ 24/7</h4>
+            <p class="text-xs text-slate-500">Tư vấn kỹ thuật tận tâm qua mail huanbh2@newai.id.vn.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Products Main Section -->
+  <main id="productsSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    
+    <!-- Filter & Sort Bar -->
+    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+      
+      <!-- Category Tabs -->
+      <div class="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 scrollbar-none" id="categoryTabs">
+        <button onclick="setCategory('all')" data-cat="all" class="cat-pill active-cat px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Tất cả
+        </button>
+        <button onclick="setCategory('ai_device')" data-cat="ai_device" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Thiết bị AI
+        </button>
+        <button onclick="setCategory('wearable')" data-cat="wearable" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Thiết bị đeo
+        </button>
+        <button onclick="setCategory('smarthome')" data-cat="smarthome" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Nhà thông minh
+        </button>
+        <button onclick="setCategory('accessories')" data-cat="accessories" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Phụ kiện
+        </button>
+        <button onclick="setCategory('software')" data-cat="software" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Bản quyền AI
+        </button>
+      </div>
+
+      <!-- Sort Controls -->
+      <div class="flex items-center gap-2 w-full md:w-auto justify-end">
+        <label for="sortSelect" class="text-xs text-slate-500 font-medium whitespace-nowrap">Sắp xếp:</label>
+        <select id="sortSelect" onchange="handleSortChange(this.value)" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="default">Mặc định (Nổi bật)</option>
+          <option value="price_asc">Giá: Thấp đến Cao</option>
+          <option value="price_desc">Giá: Cao đến Thấp</option>
+          <option value="rating">Đánh giá cao nhất</option>
+        </select>
+      </div>
+
+    </div>
+
+    <!-- Product Grid -->
+    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <!-- Dynamic Products Rendered Here -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 space-y-3">
+      <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400">
+        <i data-lucide="package-x" class="w-8 h-8"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800">Không tìm thấy sản phẩm</h3>
+      <p class="text-sm text-slate-500">Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc.</p>
+      <button onclick="resetFilters()" class="px-4 py-2 text-sm bg-blue-50 text-blue-600 font-semibold rounded-lg hover:bg-blue-100 transition">
+        Xem tất cả sản phẩm
+      </button>
+    </div>
+
+  </main>
+
+  <!-- Cart Drawer (Offcanvas) -->
+  <div id="cartDrawerBackdrop" onclick="toggleCartDrawer()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 opacity-0 pointer-events-none transition-opacity duration-300"></div>
+  <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 translate-x-full transition-transform duration-300 flex flex-col">
+    
+    <!-- Drawer Header -->
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="shopping-bag" class="w-5 h-5 text-blue-600"></i>
+        <h3 class="font-bold text-lg text-slate-900">Giỏ hàng của bạn</h3>
+        <span id="drawerCartCount" class="text-xs bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-full">0 món</span>
+      </div>
+      <button onclick="toggleCartDrawer()" class="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Items List -->
+    <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      <!-- Items dynamically populated -->
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/70 space-y-3">
+      <!-- Voucher Box -->
+      <div class="flex gap-2">
+        <input 
+          type="text" 
+          id="voucherInput" 
+          placeholder="Mã giảm giá (NEWAI2026)" 
+          class="flex-1 uppercase text-xs sm:text-sm px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
+        >
+        <button onclick="applyVoucher()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg transition">
+          Áp dụng
+        </button>
+      </div>
+      <div id="voucherAlert" class="hidden text-xs font-medium"></div>
+
+      <!-- Calculation Lines -->
+      <div class="space-y-1.5 text-xs sm:text-sm pt-2">
+        <div class="flex justify-between text-slate-600">
+          <span>Tạm tính:</span>
+          <span id="cartSubtotal" class="font-semibold text-slate-800">0đ</span>
+        </div>
+        <div class="flex justify-between text-slate-600">
+          <span>Phí vận chuyển:</span>
+          <span id="cartShipping" class="font-semibold text-slate-800">30.000đ</span>
+        </div>
+        <div id="cartDiscountRow" class="hidden flex justify-between text-green-600 font-semibold">
+          <span>Giảm giá:</span>
+          <span id="cartDiscount">-0đ</span>
+        </div>
+        <div class="border-t border-slate-200 pt-2 flex justify-between text-base font-extrabold text-slate-900">
+          <span>Tổng thanh toán:</span>
+          <span id="cartTotal" class="text-blue-600 text-lg">0đ</span>
+        </div>
+      </div>
+
+      <!-- Checkout Button -->
+      <button onclick="openCheckoutModal()" id="checkoutBtn" disabled class="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2">
+        <span>Tiến hành Đặt hàng</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- Product Detail Modal -->
+  <div id="productDetailModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col relative animate-fade-in">
+      <button onclick="closeProductModal()" class="absolute top-4 right-4 z-10 p-2 bg-white/80 hover:bg-white rounded-full text-slate-500 hover:text-slate-800 shadow">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <div id="productDetailContent">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 relative">
+      <button onclick="closeCheckoutModal()" class="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="mb-5">
+        <h3 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="credit-card" class="w-6 h-6 text-blue-600"></i>
+          Thông tin đặt hàng
+        </h3>
+        <p class="text-xs text-slate-500">Vui lòng điền địa chỉ để NewAI giao hàng sớm nhất.</p>
+      </div>
+
+      <form id="checkoutForm" onsubmit="submitOrder(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Họ và tên *</label>
+          <input type="text" id="custName" required placeholder="Nguyễn Văn A" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Số điện thoại *</label>
+            <input type="tel" id="custPhone" required placeholder="0912 345 678" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email nhận đơn</label>
+            <input type="email" id="custEmail" placeholder="huanbh2@newai.id.vn" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Địa chỉ nhận hàng *</label>
+          <textarea id="custAddress" required rows="2" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..." class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Ghi chú (Tùy chọn)</label>
+          <input type="text" id="custNote" placeholder="Giao giờ hành chính, gọi trước khi giao..." class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <!-- Payment Method Options -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Phương thức thanh toán</label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition">
+              <input type="radio" name="paymentMethod" value="vietqr" checked class="text-blue-600 focus:ring-blue-500">
+              <div class="flex-1">
+                <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-green-600"></i>
+                  Chuyển khoản VietQR (Mã QR tự động)
+                </div>
+                <div class="text-xs text-slate-500">Quét mã bằng app ngân hàng bất kỳ, xác nhận tức thì.</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition">
+              <input type="radio" name="paymentMethod" value="cod" class="text-blue-600 focus:ring-blue-500">
+              <div class="flex-1">
+                <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="truck" class="w-4 h-4 text-blue-600"></i>
+                  Thanh toán khi nhận hàng (COD)
+                </div>
+                <div class="text-xs text-slate-500">Kiểm tra hàng trước khi thanh toán tiền mặt.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Order Summary Box -->
+        <div class="bg-blue-50/60 p-4 rounded-xl border border-blue-100 space-y-1 text-xs">
+          <div class="flex justify-between text-slate-600">
+            <span>Tổng tiền thanh toán:</span>
+            <span id="checkoutTotal" class="font-extrabold text-blue-700 text-base">0đ</span>
+          </div>
+        </div>
+
+        <button type="submit" id="submitOrderBtn" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/25 transition">
+          Xác nhận đặt hàng ngay
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Success Modal -->
+  <div id="orderSuccessModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 text-center space-y-4">
+      <div class="w-16 h-16 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto">
+        <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+      </div>
+      <h3 class="text-2xl font-extrabold text-slate-900">Đặt hàng thành công!</h3>
+      <p class="text-sm text-slate-600">
+        Cảm ơn bạn đã tin tưởng mua sắm tại <strong>NewAI Store</strong>. Mã đơn hàng của bạn là:
+      </p>
+      <div id="successOrderId" class="inline-block px-4 py-2 bg-slate-100 rounded-xl text-lg font-mono font-extrabold text-blue-600 tracking-wider">
+        NAI-XXXXXX
+      </div>
+
+      <!-- VietQR Area (if Bank selected) -->
+      <div id="vietQrSection" class="hidden bg-slate-50 p-4 rounded-2xl border border-slate-200 text-center space-y-3">
+        <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+          Quét mã VietQR để thanh toán nhanh
+        </div>
+        <img id="vietQrImage" src="" alt="VietQR" class="w-56 h-auto mx-auto rounded-xl shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500">
+          Chủ tài khoản: <strong>NEWAI STORE</strong> (MB Bank)
+        </div>
+      </div>
+
+      <div class="text-xs text-slate-500 pt-2">
+        Hệ thống đã gửi xác nhận đến email của bạn. Đơn hàng sẽ được đóng gói và giao sớm nhất!
+      </div>
+
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeSuccessModal()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition">
+          Tiếp tục mua sắm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div id="trackOrderModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 p-6 relative space-y-4">
+      <button onclick="closeTrackOrderModal()" class="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <i data-lucide="search" class="w-5 h-5 text-blue-600"></i>
+        <h3 class="text-lg font-bold text-slate-900">Tra cứu đơn hàng</h3>
+      </div>
+      <p class="text-xs text-slate-500">Nhập mã đơn hàng (Ví dụ: NAI-123456) để kiểm tra lộ trình giao hàng.</p>
+
+      <div class="flex gap-2">
+        <input type="text" id="trackInput" placeholder="Mã đơn NAI-..." class="flex-1 uppercase text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono font-bold">
+        <button onclick="trackOrderSubmit()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition">
+          Tìm
+        </button>
+      </div>
+
+      <div id="trackResult" class="hidden p-4 rounded-xl border border-slate-200 bg-slate-50 text-left space-y-2 text-xs">
+        <!-- Results rendered here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-300 py-12 mt-16 border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 text-white font-extrabold text-xl">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+          </div>
+          NewAI Store
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Đơn vị tiên phong cung cấp thiết bị thông minh, loa trợ lý ảo, kính AR và giải pháp AI chính hãng tại Việt Nam.
+        </p>
+        <div class="text-xs text-slate-500">
+          Tên miền: <span class="text-blue-400 font-semibold">newai.id.vn</span>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="text-white text-sm font-bold uppercase tracking-wider">Danh mục</h4>
+        <ul class="text-xs space-y-1.5 text-slate-400">
+          <li><a href="#" onclick="setCategory('ai_device')" class="hover:text-white transition">Loa & Trợ lý ảo AI</a></li>
+          <li><a href="#" onclick="setCategory('wearable')" class="hover:text-white transition">Kính AR & Tai nghe thông minh</a></li>
+          <li><a href="#" onclick="setCategory('smarthome')" class="hover:text-white transition">Camera & Robot hút bụi AI</a></li>
+          <li><a href="#" onclick="setCategory('software')" class="hover:text-white transition">Gói bản quyền phần mềm AI</a></li>
+        </ul>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="text-white text-sm font-bold uppercase tracking-wider">Chính sách</h4>
+        <ul class="text-xs space-y-1.5 text-slate-400">
+          <li><a href="#" class="hover:text-white transition">Chính sách bảo hành 1 đổi 1</a></li>
+          <li><a href="#" class="hover:text-white transition">Phương thức giao hàng & hoàn tiền</a></li>
+          <li><a href="#" class="hover:text-white transition">Bảo mật thông tin khách hàng</a></li>
+          <li><a href="#" class="hover:text-white transition">Hỗ trợ thanh toán VietQR & COD</a></li>
+        </ul>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="text-white text-sm font-bold uppercase tracking-wider">Liên hệ</h4>
+        <div class="text-xs text-slate-400 space-y-1">
+          <p>📧 Email: <a href="mailto:huanbh2@newai.id.vn" class="text-blue-400 hover:underline">huanbh2@newai.id.vn</a></p>
+          <p>🌐 Website: <a href="https://newai.id.vn" class="text-blue-400 hover:underline">newai.id.vn</a></p>
+          <p>📍 Địa chỉ: Hà Nội / TP. Hồ Chí Minh, Việt Nam</p>
+        </div>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 mt-8 pt-6 text-center text-xs text-slate-500">
+      &copy; 2026 NewAI Store. All rights reserved. Cửa hàng demo tích hợp VietQR & Email máy chủ P.A Việt Nam.
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,615 @@
+// State Management
+let products = [];
+let cart = JSON.parse(localStorage.getItem('newai_cart') || '[]');
+let currentCategory = 'all';
+let searchQuery = '';
+let sortBy = 'default';
+let appliedVoucher = null;
+
+// Format Currency VND
+function formatVND(amount) {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+}
+
+// Initialize on DOM Ready
+document.addEventListener('DOMContentLoaded', () => {
+  fetchProducts();
+  setupSearchInputs();
+  renderCart();
+  if (window.lucide) lucide.createIcons();
+});
+
+// Fetch products from backend
+async function fetchProducts() {
+  try {
+    const params = new URLSearchParams();
+    if (currentCategory !== 'all') params.append('category', currentCategory);
+    if (searchQuery) params.append('search', searchQuery);
+    if (sortBy !== 'default') params.append('sort', sortBy);
+
+    const res = await fetch(`/api/products?${params.toString()}`);
+    const data = await res.json();
+    if (data.success) {
+      products = data.data;
+      renderProducts();
+    }
+  } catch (err) {
+    console.error('Lỗi tải sản phẩm:', err);
+    showToast('Không thể kết nối đến máy chủ', 'error');
+  }
+}
+
+// Render Products Grid
+function renderProducts() {
+  const grid = document.getElementById('productGrid');
+  const empty = document.getElementById('emptyState');
+
+  if (!products || products.length === 0) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+
+  empty.classList.add('hidden');
+  grid.innerHTML = products.map(p => {
+    const discountPercent = p.originalPrice ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : 0;
+    return `
+      <div class="product-card bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col group">
+        <!-- Image Container -->
+        <div class="relative aspect-square overflow-hidden bg-slate-100 cursor-pointer" onclick="viewProductDetail(${p.id})">
+          <img 
+            src="${p.image}" 
+            alt="${p.name}" 
+            class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+            loading="lazy"
+          >
+          ${p.badge ? `
+            <span class="absolute top-3 left-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+              ${p.badge}
+            </span>
+          ` : ''}
+          ${discountPercent > 0 ? `
+            <span class="absolute top-3 right-3 bg-red-500 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+              -${discountPercent}%
+            </span>
+          ` : ''}
+        </div>
+
+        <!-- Info -->
+        <div class="p-4 flex-1 flex flex-col">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-1">
+            ${p.categoryName}
+          </div>
+          <h3 
+            class="font-bold text-slate-800 text-sm sm:text-base line-clamp-2 hover:text-blue-600 cursor-pointer transition mb-1.5"
+            onclick="viewProductDetail(${p.id})"
+          >
+            ${p.name}
+          </h3>
+
+          <!-- Rating -->
+          <div class="flex items-center gap-1.5 text-xs text-slate-500 mb-3">
+            <div class="flex text-amber-400">
+              <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
+            </div>
+            <span class="font-bold text-slate-700">${p.rating}</span>
+            <span>(${p.reviews} đánh giá)</span>
+          </div>
+
+          <!-- Price & Action -->
+          <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-base font-extrabold text-blue-700">
+                ${formatVND(p.price)}
+              </div>
+              ${p.originalPrice ? `
+                <div class="text-xs text-slate-400 line-through">
+                  ${formatVND(p.originalPrice)}
+                </div>
+              ` : ''}
+            </div>
+
+            <button 
+              onclick="addToCart(${p.id})" 
+              class="p-2.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-xl transition duration-200 shadow-sm"
+              title="Thêm vào giỏ"
+            >
+              <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (window.lucide) lucide.createIcons();
+}
+
+// Category Tabs
+function setCategory(cat) {
+  currentCategory = cat;
+  document.querySelectorAll('.cat-pill').forEach(btn => {
+    if (btn.dataset.cat === cat) {
+      btn.classList.add('active-cat');
+    } else {
+      btn.classList.remove('active-cat');
+    }
+  });
+  fetchProducts();
+}
+
+// Sort Filter
+function handleSortChange(val) {
+  sortBy = val;
+  fetchProducts();
+}
+
+// Search Inputs
+function setupSearchInputs() {
+  const input = document.getElementById('searchInput');
+  const mobileInput = document.getElementById('mobileSearchInput');
+  const clearBtn = document.getElementById('clearSearchBtn');
+
+  function onSearch(e) {
+    searchQuery = e.target.value.trim();
+    if (clearBtn) {
+      if (searchQuery) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+    }
+    fetchProducts();
+  }
+
+  input?.addEventListener('input', debounce(onSearch, 300));
+  mobileInput?.addEventListener('input', debounce(onSearch, 300));
+
+  clearBtn?.addEventListener('click', () => {
+    input.value = '';
+    searchQuery = '';
+    clearBtn.classList.add('hidden');
+    fetchProducts();
+  });
+}
+
+function resetFilters() {
+  searchQuery = '';
+  currentCategory = 'all';
+  sortBy = 'default';
+  const input = document.getElementById('searchInput');
+  if (input) input.value = '';
+  document.getElementById('sortSelect').value = 'default';
+  setCategory('all');
+}
+
+// Product Detail Modal
+async function viewProductDetail(id) {
+  try {
+    const res = await fetch(`/api/products/${id}`);
+    const data = await res.json();
+    if (!data.success) return;
+
+    const p = data.data;
+    const modal = document.getElementById('productDetailModal');
+    const content = document.getElementById('productDetailContent');
+
+    const specsHtml = p.specs ? Object.entries(p.specs).map(([k, v]) => `
+      <div class="flex py-1.5 border-b border-slate-100 text-xs">
+        <span class="w-36 text-slate-500 font-medium">${k}:</span>
+        <span class="text-slate-800 font-semibold flex-1">${v}</span>
+      </div>
+    `).join('') : '';
+
+    content.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+        <div class="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+          <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover">
+        </div>
+        <div class="flex flex-col">
+          <div class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">${p.categoryName}</div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2">${p.name}</h2>
+          
+          <div class="flex items-center gap-2 text-xs text-slate-500 mb-4">
+            <span class="flex items-center text-amber-500 font-bold">
+              ★ ${p.rating}
+            </span>
+            <span>•</span>
+            <span>${p.reviews} lượt đánh giá hài lòng</span>
+          </div>
+
+          <div class="bg-blue-50/70 p-3.5 rounded-xl border border-blue-100 mb-4">
+            <div class="text-2xl font-extrabold text-blue-700">${formatVND(p.price)}</div>
+            ${p.originalPrice ? `<div class="text-xs text-slate-400 line-through">Giá niêm yết: ${formatVND(p.originalPrice)}</div>` : ''}
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">${p.description}</p>
+
+          ${specsHtml ? `
+            <div class="mb-5">
+              <h4 class="text-xs font-bold uppercase text-slate-700 mb-2">Thông số kỹ thuật</h4>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">${specsHtml}</div>
+            </div>
+          ` : ''}
+
+          <div class="mt-auto flex gap-3 pt-4">
+            <button onclick="addToCart(${p.id}); closeProductModal(); toggleCartDrawer();" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2">
+              <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+              <span>Mua ngay</span>
+            </button>
+            <button onclick="addToCart(${p.id}); closeProductModal();" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition">
+              + Giỏ hàng
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function closeProductModal() {
+  const modal = document.getElementById('productDetailModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+// Shopping Cart Functions
+function addToCart(productId) {
+  const existing = cart.find(item => item.id === productId);
+  if (existing) {
+    existing.quantity += 1;
+  } else {
+    cart.push({ id: productId, quantity: 1 });
+  }
+  saveCart();
+  renderCart();
+  showToast('Đã thêm sản phẩm vào giỏ hàng!', 'success');
+}
+
+function updateCartQty(productId, delta) {
+  const item = cart.find(i => i.id === productId);
+  if (!item) return;
+
+  item.quantity += delta;
+  if (item.quantity <= 0) {
+    cart = cart.filter(i => i.id !== productId);
+  }
+  saveCart();
+  renderCart();
+}
+
+function removeFromCart(productId) {
+  cart = cart.filter(i => i.id !== productId);
+  saveCart();
+  renderCart();
+  showToast('Đã xóa món khỏi giỏ hàng', 'info');
+}
+
+function saveCart() {
+  localStorage.setItem('newai_cart', JSON.stringify(cart));
+}
+
+function toggleCartDrawer() {
+  const drawer = document.getElementById('cartDrawer');
+  const backdrop = document.getElementById('cartDrawerBackdrop');
+  const isOpen = !drawer.classList.contains('translate-x-full');
+
+  if (isOpen) {
+    drawer.classList.add('translate-x-full');
+    backdrop.classList.add('opacity-0', 'pointer-events-none');
+    backdrop.classList.remove('opacity-100', 'pointer-events-auto');
+  } else {
+    drawer.classList.remove('translate-x-full');
+    backdrop.classList.remove('opacity-0', 'pointer-events-none');
+    backdrop.classList.add('opacity-100', 'pointer-events-auto');
+  }
+}
+
+// Render Cart
+function renderCart() {
+  const container = document.getElementById('cartItemsContainer');
+  const countBadge = document.getElementById('cartCountBadge');
+  const drawerCount = document.getElementById('drawerCartCount');
+  const subtotalEl = document.getElementById('cartSubtotal');
+  const shippingEl = document.getElementById('cartShipping');
+  const totalEl = document.getElementById('cartTotal');
+  const checkoutBtn = document.getElementById('checkoutBtn');
+  const discountRow = document.getElementById('cartDiscountRow');
+  const discountEl = document.getElementById('cartDiscount');
+
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  countBadge.textContent = totalItems;
+  drawerCount.textContent = `${totalItems} món`;
+
+  if (cart.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-12 space-y-3">
+        <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+          <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-600">Giỏ hàng của bạn đang trống</p>
+        <button onclick="toggleCartDrawer()" class="px-4 py-2 text-xs bg-blue-50 text-blue-600 font-bold rounded-lg hover:bg-blue-100 transition">
+          Chọn mua ngay
+        </button>
+      </div>
+    `;
+    subtotalEl.textContent = '0đ';
+    shippingEl.textContent = '0đ';
+    totalEl.textContent = '0đ';
+    checkoutBtn.disabled = true;
+    discountRow.classList.add('hidden');
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+
+  checkoutBtn.disabled = false;
+  let subtotal = 0;
+
+  container.innerHTML = cart.map(item => {
+    const p = products.find(prod => prod.id === item.id) || {
+      id: item.id,
+      name: 'Thiết bị AI',
+      price: 0,
+      image: ''
+    };
+    const itemTotal = p.price * item.quantity;
+    subtotal += itemTotal;
+
+    return `
+      <div class="flex gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+        <img src="${p.image}" alt="${p.name}" class="w-16 h-16 object-cover rounded-lg bg-white border border-slate-100">
+        <div class="flex-1 flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <h4 class="text-xs font-bold text-slate-800 line-clamp-1">${p.name}</h4>
+            <button onclick="removeFromCart(${p.id})" class="text-slate-400 hover:text-red-500 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="text-xs font-extrabold text-blue-600">${formatVND(p.price)}</div>
+          
+          <div class="flex items-center gap-2 mt-1">
+            <button onclick="updateCartQty(${p.id}, -1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">-</button>
+            <span class="text-xs font-bold w-5 text-center">${item.quantity}</span>
+            <button onclick="updateCartQty(${p.id}, 1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">+</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const shippingFee = subtotal > 2000000 ? 0 : 30000;
+  let discount = 0;
+  if (appliedVoucher) {
+    discount = appliedVoucher.discount;
+    discountRow.classList.remove('hidden');
+    discountEl.textContent = `-${formatVND(discount)}`;
+  } else {
+    discountRow.classList.add('hidden');
+  }
+
+  const finalTotal = Math.max(0, subtotal + shippingFee - discount);
+  subtotalEl.textContent = formatVND(subtotal);
+  shippingEl.textContent = shippingFee === 0 ? 'Miễn phí' : formatVND(shippingFee);
+  totalEl.textContent = formatVND(finalTotal);
+
+  if (window.lucide) lucide.createIcons();
+}
+
+// Voucher Application
+async function applyVoucher() {
+  const input = document.getElementById('voucherInput');
+  const alertEl = document.getElementById('voucherAlert');
+  const code = input.value.trim();
+
+  if (!code) {
+    showToast('Vui lòng nhập mã giảm giá', 'warning');
+    return;
+  }
+
+  const subtotal = cart.reduce((sum, item) => {
+    const p = products.find(prod => prod.id === item.id);
+    return sum + (p ? p.price * item.quantity : 0);
+  }, 0);
+
+  try {
+    const res = await fetch('/api/vouchers/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, total: subtotal })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      appliedVoucher = data;
+      alertEl.className = 'text-xs text-green-600 font-semibold block';
+      alertEl.textContent = data.message;
+      renderCart();
+      showToast(data.message, 'success');
+    } else {
+      appliedVoucher = null;
+      alertEl.className = 'text-xs text-red-500 font-semibold block';
+      alertEl.textContent = data.message;
+      renderCart();
+      showToast(data.message, 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi khi kiểm tra mã', 'error');
+  }
+}
+
+function copyVoucher(code) {
+  navigator.clipboard.writeText(code);
+  const vInput = document.getElementById('voucherInput');
+  if (vInput) vInput.value = code;
+  showToast(`Đã sao chép mã ${code}!`, 'success');
+  toggleCartDrawer();
+}
+
+// Checkout Modal
+function openCheckoutModal() {
+  if (cart.length === 0) return;
+  toggleCartDrawer(); // close drawer
+  const modal = document.getElementById('checkoutModal');
+  const totalDisplay = document.getElementById('checkoutTotal');
+  const cartTotal = document.getElementById('cartTotal').textContent;
+
+  totalDisplay.textContent = cartTotal;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeCheckoutModal() {
+  const modal = document.getElementById('checkoutModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+// Submit Order
+async function submitOrder(e) {
+  e.preventDefault();
+  const btn = document.getElementById('submitOrderBtn');
+  btn.disabled = true;
+  btn.textContent = 'Đang xử lý đơn hàng...';
+
+  const customer = {
+    fullName: document.getElementById('custName').value.trim(),
+    phone: document.getElementById('custPhone').value.trim(),
+    email: document.getElementById('custEmail').value.trim() || 'huanbh2@newai.id.vn',
+    address: document.getElementById('custAddress').value.trim()
+  };
+
+  const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
+  const note = document.getElementById('custNote').value.trim();
+
+  try {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer,
+        items: cart,
+        paymentMethod,
+        voucher: appliedVoucher,
+        note
+      })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      closeCheckoutModal();
+      openSuccessModal(data.order);
+      // Clear Cart
+      cart = [];
+      appliedVoucher = null;
+      saveCart();
+      renderCart();
+      showToast('Đặt hàng thành công!', 'success');
+    } else {
+      showToast(data.message, 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi khi gửi đơn hàng', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Xác nhận đặt hàng ngay';
+  }
+}
+
+// Success Modal
+function openSuccessModal(order) {
+  const modal = document.getElementById('orderSuccessModal');
+  document.getElementById('successOrderId').textContent = order.id;
+
+  const vietQrSection = document.getElementById('vietQrSection');
+  const vietQrImg = document.getElementById('vietQrImage');
+
+  if (order.paymentMethod === 'vietqr' && order.vietQrUrl) {
+    vietQrImg.src = order.vietQrUrl;
+    vietQrSection.classList.remove('hidden');
+  } else {
+    vietQrSection.classList.add('hidden');
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeSuccessModal() {
+  const modal = document.getElementById('orderSuccessModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+// Order Tracking
+function openTrackOrderModal() {
+  const modal = document.getElementById('trackOrderModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeTrackOrderModal() {
+  const modal = document.getElementById('trackOrderModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function trackOrderSubmit() {
+  const id = document.getElementById('trackInput').value.trim();
+  const resEl = document.getElementById('trackResult');
+
+  if (!id) return;
+
+  try {
+    const res = await fetch(`/api/orders/${id}`);
+    const data = await res.json();
+
+    if (data.success) {
+      const o = data.data;
+      resEl.classList.remove('hidden');
+      resEl.innerHTML = `
+        <div class="flex justify-between items-center border-b pb-2">
+          <span class="font-bold text-slate-800">Mã đơn: ${o.id}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${o.status.includes('Chờ') ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}">${o.status}</span>
+        </div>
+        <div>Khách hàng: <strong>${o.customer.fullName}</strong> (${o.customer.phone})</div>
+        <div>Địa chỉ: <strong>${o.customer.address}</strong></div>
+        <div>Tổng tiền: <strong class="text-blue-600">${formatVND(o.totalAmount)}</strong></div>
+        <div>Phương thức: <strong>${o.paymentMethod.toUpperCase()}</strong></div>
+      `;
+    } else {
+      resEl.classList.remove('hidden');
+      resEl.innerHTML = `<span class="text-red-500 font-semibold">${data.message}</span>`;
+    }
+  } catch (err) {
+    showToast('Lỗi khi tra cứu', 'error');
+  }
+}
+
+// Toast Notifications
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+
+  const bg = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+  toast.className = `${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto toast-enter`;
+  toast.innerHTML = `<span>${message}</span>`;
+
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// Debounce helper
+function debounce(func, wait) {
+  let timeout;
+  return function (...args) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func.apply(this, args), wait);
+  };
+}
