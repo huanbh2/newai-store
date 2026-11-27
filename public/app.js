@@ -1,25 +1,58 @@
 // State Management
+let allProducts = [];
 let products = [];
 let cart = JSON.parse(localStorage.getItem('newai_cart') || '[]');
+let orderHistory = JSON.parse(localStorage.getItem('newai_orders_history') || '[]');
 let currentCategory = 'all';
 let searchQuery = '';
 let sortBy = 'default';
 let appliedVoucher = null;
+let selectedDetailProduct = null;
+let selectedDetailVariant = '';
+let selectedDetailQty = 1;
+let chatHistory = [];
 
 // Format Currency VND
 function formatVND(amount) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
 }
 
+// Escape HTML to prevent XSS when rendering user inputs
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Initialize on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
-  fetchProducts();
+  fetchCatalogAndProducts();
   setupSearchInputs();
   renderCart();
   if (window.lucide) lucide.createIcons();
 });
 
-// Fetch products from backend
+async function fetchCatalogAndProducts() {
+  try {
+    const res = await fetch('/api/products');
+    const data = await res.json();
+    if (data.success) {
+      allProducts = data.data;
+      products = [...allProducts];
+      rehydrateCartWithCatalog();
+      renderProducts();
+      renderCart();
+    }
+  } catch (err) {
+    console.error('Lỗi tải sản phẩm:', err);
+    showToast('Không thể kết nối đến máy chủ', 'error');
+  }
+}
+
+// Fetch filtered products from backend
 async function fetchProducts() {
   try {
     const params = new URLSearchParams();
@@ -31,12 +64,37 @@ async function fetchProducts() {
     const data = await res.json();
     if (data.success) {
       products = data.data;
+      if (allProducts.length === 0 && currentCategory === 'all' && !searchQuery) {
+        allProducts = [...products];
+      }
       renderProducts();
     }
   } catch (err) {
     console.error('Lỗi tải sản phẩm:', err);
     showToast('Không thể kết nối đến máy chủ', 'error');
   }
+}
+
+function getProductById(id) {
+  return allProducts.find(p => p.id === id) || products.find(p => p.id === id) || null;
+}
+
+function rehydrateCartWithCatalog() {
+  cart = cart
+    .map(item => {
+      const p = getProductById(item.id);
+      if (!p) return item;
+      return {
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        image: p.image,
+        variant: item.variant || p.variants?.[0] || '',
+        quantity: Math.max(1, Number(item.quantity) || 1)
+      };
+    })
+    .filter(item => item.price > 0);
+  saveCart();
 }
 
 // Render Products Grid
@@ -51,21 +109,24 @@ function renderProducts() {
   }
 
   empty.classList.add('hidden');
-  grid.innerHTML = products.map(p => {
-    const discountPercent = p.originalPrice ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : 0;
-    return `
+  grid.innerHTML = products
+    .map(p => {
+      const discountPercent = p.originalPrice
+        ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)
+        : 0;
+      return `
       <div class="product-card bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col group">
         <!-- Image Container -->
         <div class="relative aspect-square overflow-hidden bg-slate-100 cursor-pointer" onclick="viewProductDetail(${p.id})">
           <img 
-            src="${p.image}" 
-            alt="${p.name}" 
+            src="${escapeHtml(p.image)}" 
+            alt="${escapeHtml(p.name)}" 
             class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
             loading="lazy"
           >
           ${p.badge ? `
             <span class="absolute top-3 left-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
-              ${p.badge}
+              ${escapeHtml(p.badge)}
             </span>
           ` : ''}
           ${discountPercent > 0 ? `
@@ -78,13 +139,13 @@ function renderProducts() {
         <!-- Info -->
         <div class="p-4 flex-1 flex flex-col">
           <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-1">
-            ${p.categoryName}
+            ${escapeHtml(p.categoryName)}
           </div>
           <h3 
             class="font-bold text-slate-800 text-sm sm:text-base line-clamp-2 hover:text-blue-600 cursor-pointer transition mb-1.5"
             onclick="viewProductDetail(${p.id})"
           >
-            ${p.name}
+            ${escapeHtml(p.name)}
           </h3>
 
           <!-- Rating -->
@@ -120,7 +181,8 @@ function renderProducts() {
         </div>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 
   if (window.lucide) lucide.createIcons();
 }
@@ -144,26 +206,29 @@ function handleSortChange(val) {
   fetchProducts();
 }
 
-// Search Inputs
+// Search Inputs (Desktop & Mobile synced)
 function setupSearchInputs() {
   const input = document.getElementById('searchInput');
   const mobileInput = document.getElementById('mobileSearchInput');
   const clearBtn = document.getElementById('clearSearchBtn');
 
-  function onSearch(e) {
-    searchQuery = e.target.value.trim();
+  const syncSearch = debounce(val => {
+    searchQuery = val.trim();
+    if (input && input.value !== val) input.value = val;
+    if (mobileInput && mobileInput.value !== val) mobileInput.value = val;
     if (clearBtn) {
       if (searchQuery) clearBtn.classList.remove('hidden');
       else clearBtn.classList.add('hidden');
     }
     fetchProducts();
-  }
+  }, 300);
 
-  input?.addEventListener('input', debounce(onSearch, 300));
-  mobileInput?.addEventListener('input', debounce(onSearch, 300));
+  input?.addEventListener('input', e => syncSearch(e.target.value));
+  mobileInput?.addEventListener('input', e => syncSearch(e.target.value));
 
   clearBtn?.addEventListener('click', () => {
-    input.value = '';
+    if (input) input.value = '';
+    if (mobileInput) mobileInput.value = '';
     searchQuery = '';
     clearBtn.classList.add('hidden');
     fetchProducts();
@@ -175,7 +240,10 @@ function resetFilters() {
   currentCategory = 'all';
   sortBy = 'default';
   const input = document.getElementById('searchInput');
+  const mobileInput = document.getElementById('mobileSearchInput');
   if (input) input.value = '';
+  if (mobileInput) mobileInput.value = '';
+  document.getElementById('clearSearchBtn')?.classList.add('hidden');
   document.getElementById('sortSelect').value = 'default';
   setCategory('all');
 }
@@ -188,31 +256,65 @@ async function viewProductDetail(id) {
     if (!data.success) return;
 
     const p = data.data;
+    selectedDetailProduct = p;
+    selectedDetailVariant = p.variants?.[0] || '';
+    selectedDetailQty = 1;
+
     const modal = document.getElementById('productDetailModal');
     const content = document.getElementById('productDetailContent');
 
-    const specsHtml = p.specs ? Object.entries(p.specs).map(([k, v]) => `
+    const specsHtml = p.specs
+      ? Object.entries(p.specs)
+          .map(
+            ([k, v]) => `
       <div class="flex py-1.5 border-b border-slate-100 text-xs">
-        <span class="w-36 text-slate-500 font-medium">${k}:</span>
-        <span class="text-slate-800 font-semibold flex-1">${v}</span>
+        <span class="w-36 text-slate-500 font-medium">${escapeHtml(k)}:</span>
+        <span class="text-slate-800 font-semibold flex-1">${escapeHtml(v)}</span>
       </div>
-    `).join('') : '';
+    `
+          )
+          .join('')
+      : '';
+
+    const variantsHtml =
+      p.variants && p.variants.length > 0
+        ? `
+      <div class="mb-4">
+        <div class="text-xs font-bold uppercase text-slate-700 mb-2">Phiên bản / Tùy chọn</div>
+        <div class="flex flex-wrap gap-2" id="variantButtons">
+          ${p.variants
+            .map(
+              (v, idx) => `
+            <button type="button" onclick="selectDetailVariant(${idx})" class="variant-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                idx === 0
+                  ? 'border-blue-600 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              }">${escapeHtml(v)}</button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+        : '';
 
     content.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
         <div class="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-          <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover">
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover">
         </div>
         <div class="flex flex-col">
-          <div class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">${p.categoryName}</div>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2">${p.name}</h2>
+          <div class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">${escapeHtml(p.categoryName)}</div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2">${escapeHtml(p.name)}</h2>
           
           <div class="flex items-center gap-2 text-xs text-slate-500 mb-4">
             <span class="flex items-center text-amber-500 font-bold">
               ★ ${p.rating}
             </span>
             <span>•</span>
-            <span>${p.reviews} lượt đánh giá hài lòng</span>
+            <span>${p.reviews} đánh giá</span>
+            <span>•</span>
+            <span class="text-green-600 font-semibold">Còn ${p.stock || 10} sản phẩm</span>
           </div>
 
           <div class="bg-blue-50/70 p-3.5 rounded-xl border border-blue-100 mb-4">
@@ -220,7 +322,9 @@ async function viewProductDetail(id) {
             ${p.originalPrice ? `<div class="text-xs text-slate-400 line-through">Giá niêm yết: ${formatVND(p.originalPrice)}</div>` : ''}
           </div>
 
-          <p class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">${p.description}</p>
+          <p class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">${escapeHtml(p.description)}</p>
+
+          ${variantsHtml}
 
           ${specsHtml ? `
             <div class="mb-5">
@@ -229,13 +333,18 @@ async function viewProductDetail(id) {
             </div>
           ` : ''}
 
-          <div class="mt-auto flex gap-3 pt-4">
-            <button onclick="addToCart(${p.id}); closeProductModal(); toggleCartDrawer();" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2">
+          <div class="mt-auto flex items-center gap-3 pt-4">
+            <div class="flex items-center border border-slate-200 rounded-xl bg-slate-50">
+              <button type="button" onclick="changeDetailQty(-1)" class="px-3 py-2.5 text-sm font-bold text-slate-600 hover:text-slate-900">-</button>
+              <span id="detailQtyValue" class="w-7 text-center text-sm font-bold">1</span>
+              <button type="button" onclick="changeDetailQty(1)" class="px-3 py-2.5 text-sm font-bold text-slate-600 hover:text-slate-900">+</button>
+            </div>
+            <button onclick="addFromDetail(${p.id}, true)" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2">
               <i data-lucide="shopping-bag" class="w-4 h-4"></i>
               <span>Mua ngay</span>
             </button>
-            <button onclick="addToCart(${p.id}); closeProductModal();" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition">
-              + Giỏ hàng
+            <button onclick="addFromDetail(${p.id}, false)" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition">
+              + Giỏ
             </button>
           </div>
         </div>
@@ -250,6 +359,29 @@ async function viewProductDetail(id) {
   }
 }
 
+function selectDetailVariant(activeIdx) {
+  selectedDetailVariant = selectedDetailProduct?.variants?.[activeIdx] || '';
+  document.querySelectorAll('#variantButtons .variant-btn').forEach((btn, idx) => {
+    if (idx === activeIdx) {
+      btn.className = 'variant-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition border-blue-600 bg-blue-50 text-blue-700';
+    } else {
+      btn.className = 'variant-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition border-slate-200 bg-white text-slate-600 hover:border-slate-300';
+    }
+  });
+}
+
+function changeDetailQty(delta) {
+  selectedDetailQty = Math.max(1, Math.min(20, selectedDetailQty + delta));
+  const el = document.getElementById('detailQtyValue');
+  if (el) el.textContent = selectedDetailQty;
+}
+
+function addFromDetail(id, openDrawerAfter) {
+  addToCart(id, selectedDetailVariant, selectedDetailQty);
+  closeProductModal();
+  if (openDrawerAfter) toggleCartDrawer();
+}
+
 function closeProductModal() {
   const modal = document.getElementById('productDetailModal');
   modal.classList.add('hidden');
@@ -257,35 +389,70 @@ function closeProductModal() {
 }
 
 // Shopping Cart Functions
-function addToCart(productId) {
-  const existing = cart.find(item => item.id === productId);
+function addToCart(productId, variantName, qty = 1) {
+  const p = getProductById(productId);
+  if (!p) return;
+
+  const variant = variantName || p.variants?.[0] || '';
+  const existing = cart.find(item => item.id === productId && (item.variant || '') === variant);
+
   if (existing) {
-    existing.quantity += 1;
+    existing.quantity += qty;
   } else {
-    cart.push({ id: productId, quantity: 1 });
+    cart.push({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      image: p.image,
+      variant,
+      quantity: qty
+    });
+  }
+
+  // Recalculate voucher if one is applied
+  if (appliedVoucher) {
+    recalculateAppliedVoucher();
   }
   saveCart();
   renderCart();
   showToast('Đã thêm sản phẩm vào giỏ hàng!', 'success');
 }
 
-function updateCartQty(productId, delta) {
-  const item = cart.find(i => i.id === productId);
+function updateCartQty(cartIndex, delta) {
+  const item = cart[cartIndex];
   if (!item) return;
 
   item.quantity += delta;
   if (item.quantity <= 0) {
-    cart = cart.filter(i => i.id !== productId);
+    cart.splice(cartIndex, 1);
+  }
+  if (appliedVoucher) {
+    recalculateAppliedVoucher();
   }
   saveCart();
   renderCart();
 }
 
-function removeFromCart(productId) {
-  cart = cart.filter(i => i.id !== productId);
+function removeFromCart(cartIndex) {
+  cart.splice(cartIndex, 1);
+  if (cart.length === 0) {
+    appliedVoucher = null;
+  } else if (appliedVoucher) {
+    recalculateAppliedVoucher();
+  }
   saveCart();
   renderCart();
   showToast('Đã xóa món khỏi giỏ hàng', 'info');
+}
+
+function recalculateAppliedVoucher() {
+  if (!appliedVoucher) return;
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  if (appliedVoucher.code === 'NEWAI2026') {
+    appliedVoucher.discount = Math.round(subtotal * 0.1);
+  } else if (appliedVoucher.code === 'FREESHIP') {
+    appliedVoucher.discount = Math.min(30000, subtotal);
+  }
 }
 
 function saveCart() {
@@ -348,37 +515,39 @@ function renderCart() {
   checkoutBtn.disabled = false;
   let subtotal = 0;
 
-  container.innerHTML = cart.map(item => {
-    const p = products.find(prod => prod.id === item.id) || {
-      id: item.id,
-      name: 'Thiết bị AI',
-      price: 0,
-      image: ''
-    };
-    const itemTotal = p.price * item.quantity;
-    subtotal += itemTotal;
+  container.innerHTML = cart
+    .map((item, idx) => {
+      const p = getProductById(item.id);
+      const name = p ? p.name : item.name || 'Thiết bị AI';
+      const price = p ? p.price : item.price || 0;
+      const image = p ? p.image : item.image || '';
+      subtotal += price * item.quantity;
 
-    return `
+      return `
       <div class="flex gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-        <img src="${p.image}" alt="${p.name}" class="w-16 h-16 object-cover rounded-lg bg-white border border-slate-100">
-        <div class="flex-1 flex flex-col justify-between">
-          <div class="flex justify-between items-start">
-            <h4 class="text-xs font-bold text-slate-800 line-clamp-1">${p.name}</h4>
-            <button onclick="removeFromCart(${p.id})" class="text-slate-400 hover:text-red-500 transition">
+        <img src="${escapeHtml(image)}" alt="${escapeHtml(name)}" class="w-16 h-16 object-cover rounded-lg bg-white border border-slate-100">
+        <div class="flex-1 flex flex-col justify-between min-w-0">
+          <div class="flex justify-between items-start gap-2">
+            <div class="min-w-0">
+              <h4 class="text-xs font-bold text-slate-800 truncate">${escapeHtml(name)}</h4>
+              ${item.variant ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.variant)}</div>` : ''}
+            </div>
+            <button onclick="removeFromCart(${idx})" class="text-slate-400 hover:text-red-500 transition shrink-0" aria-label="Xóa">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
           </div>
-          <div class="text-xs font-extrabold text-blue-600">${formatVND(p.price)}</div>
+          <div class="text-xs font-extrabold text-blue-600 mt-1">${formatVND(price)}</div>
           
-          <div class="flex items-center gap-2 mt-1">
-            <button onclick="updateCartQty(${p.id}, -1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">-</button>
+          <div class="flex items-center gap-2 mt-1.5">
+            <button onclick="updateCartQty(${idx}, -1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">-</button>
             <span class="text-xs font-bold w-5 text-center">${item.quantity}</span>
-            <button onclick="updateCartQty(${p.id}, 1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">+</button>
+            <button onclick="updateCartQty(${idx}, 1)" class="w-6 h-6 bg-white border border-slate-200 rounded flex items-center justify-center text-xs font-bold hover:bg-slate-100">+</button>
           </div>
         </div>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 
   const shippingFee = subtotal > 2000000 ? 0 : 30000;
   let discount = 0;
@@ -410,8 +579,9 @@ async function applyVoucher() {
   }
 
   const subtotal = cart.reduce((sum, item) => {
-    const p = products.find(prod => prod.id === item.id);
-    return sum + (p ? p.price * item.quantity : 0);
+    const p = getProductById(item.id);
+    const price = p ? p.price : item.price || 0;
+    return sum + price * item.quantity;
   }, 0);
 
   try {
@@ -441,7 +611,7 @@ async function applyVoucher() {
 }
 
 function copyVoucher(code) {
-  navigator.clipboard.writeText(code);
+  navigator.clipboard?.writeText(code).catch(() => {});
   const vInput = document.getElementById('voucherInput');
   if (vInput) vInput.value = code;
   showToast(`Đã sao chép mã ${code}!`, 'success');
@@ -451,7 +621,7 @@ function copyVoucher(code) {
 // Checkout Modal
 function openCheckoutModal() {
   if (cart.length === 0) return;
-  toggleCartDrawer(); // close drawer
+  toggleCartDrawer();
   const modal = document.getElementById('checkoutModal');
   const totalDisplay = document.getElementById('checkoutTotal');
   const cartTotal = document.getElementById('cartTotal').textContent;
@@ -477,7 +647,7 @@ async function submitOrder(e) {
   const customer = {
     fullName: document.getElementById('custName').value.trim(),
     phone: document.getElementById('custPhone').value.trim(),
-    email: document.getElementById('custEmail').value.trim() || 'huanbh2@newai.id.vn',
+    email: document.getElementById('custEmail').value.trim(),
     address: document.getElementById('custAddress').value.trim()
   };
 
@@ -490,18 +660,22 @@ async function submitOrder(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         customer,
-        items: cart,
+        items: cart.map(item => ({
+          id: item.id,
+          variant: item.variant,
+          quantity: item.quantity
+        })),
         paymentMethod,
-        voucher: appliedVoucher,
+        voucher: appliedVoucher ? { code: appliedVoucher.code } : null,
         note
       })
     });
 
     const data = await res.json();
     if (data.success) {
+      saveOrderLocally(data.order);
       closeCheckoutModal();
-      openSuccessModal(data.order);
-      // Clear Cart
+      openSuccessModal(data.order, data.email);
       cart = [];
       appliedVoucher = null;
       saveCart();
@@ -518,8 +692,13 @@ async function submitOrder(e) {
   }
 }
 
+function saveOrderLocally(order) {
+  orderHistory = [order, ...orderHistory.filter(o => o.id !== order.id)].slice(0, 10);
+  localStorage.setItem('newai_orders_history', JSON.stringify(orderHistory));
+}
+
 // Success Modal
-function openSuccessModal(order) {
+function openSuccessModal(order, emailInfo) {
   const modal = document.getElementById('orderSuccessModal');
   document.getElementById('successOrderId').textContent = order.id;
 
@@ -531,6 +710,17 @@ function openSuccessModal(order) {
     vietQrSection.classList.remove('hidden');
   } else {
     vietQrSection.classList.add('hidden');
+  }
+
+  const emailStatusEl = document.getElementById('successEmailStatus');
+  if (emailStatusEl) {
+    if (emailInfo?.sent) {
+      emailStatusEl.textContent =
+        'Đã gửi email xác nhận đơn hàng thành công! Bạn có thể tra cứu lại bất kỳ lúc nào bằng mã đơn phía trên.';
+    } else {
+      emailStatusEl.textContent =
+        'Đơn hàng đã được lưu lại trong mục "Tra cứu đơn" trên trình duyệt của bạn.';
+    }
   }
 
   modal.classList.remove('hidden');
@@ -546,6 +736,7 @@ function closeSuccessModal() {
 // Order Tracking
 function openTrackOrderModal() {
   const modal = document.getElementById('trackOrderModal');
+  renderRecentOrders();
   modal.classList.remove('hidden');
   modal.classList.add('flex');
 }
@@ -556,35 +747,182 @@ function closeTrackOrderModal() {
   modal.classList.remove('flex');
 }
 
+function renderRecentOrders() {
+  const sec = document.getElementById('recentOrdersSection');
+  const list = document.getElementById('recentOrdersList');
+  if (!sec || !list) return;
+
+  if (orderHistory.length === 0) {
+    sec.classList.add('hidden');
+    return;
+  }
+
+  sec.classList.remove('hidden');
+  list.innerHTML = orderHistory
+    .slice(0, 5)
+    .map(
+      o => `
+      <button type="button" onclick="selectRecentOrder('${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[11px] font-bold transition">
+        ${escapeHtml(o.id)} • ${formatVND(o.totalAmount)}
+      </button>
+    `
+    )
+    .join('');
+}
+
+function selectRecentOrder(id) {
+  document.getElementById('trackInput').value = id;
+  trackOrderSubmit();
+}
+
 async function trackOrderSubmit() {
-  const id = document.getElementById('trackInput').value.trim();
+  const id = document.getElementById('trackInput').value.trim().toUpperCase();
   const resEl = document.getElementById('trackResult');
 
   if (!id) return;
 
-  try {
-    const res = await fetch(`/api/orders/${id}`);
-    const data = await res.json();
+  let order = null;
+  let sourceNote = '';
 
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(id)}`);
+    const data = await res.json();
     if (data.success) {
-      const o = data.data;
-      resEl.classList.remove('hidden');
-      resEl.innerHTML = `
-        <div class="flex justify-between items-center border-b pb-2">
-          <span class="font-bold text-slate-800">Mã đơn: ${o.id}</span>
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${o.status.includes('Chờ') ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}">${o.status}</span>
-        </div>
-        <div>Khách hàng: <strong>${o.customer.fullName}</strong> (${o.customer.phone})</div>
-        <div>Địa chỉ: <strong>${o.customer.address}</strong></div>
-        <div>Tổng tiền: <strong class="text-blue-600">${formatVND(o.totalAmount)}</strong></div>
-        <div>Phương thức: <strong>${o.paymentMethod.toUpperCase()}</strong></div>
-      `;
-    } else {
-      resEl.classList.remove('hidden');
-      resEl.innerHTML = `<span class="text-red-500 font-semibold">${data.message}</span>`;
+      order = data.data;
     }
   } catch (err) {
-    showToast('Lỗi khi tra cứu', 'error');
+    // Fallback to local order history if offline/serverless cold start
+  }
+
+  if (!order) {
+    order = orderHistory.find(o => o.id.toUpperCase() === id) || null;
+    if (order) {
+      sourceNote = ' (Bản lưu trên trình duyệt)';
+    }
+  }
+
+  resEl.classList.remove('hidden');
+  if (order) {
+    const itemsSummary = (order.items || [])
+      .map(
+        i =>
+          `${escapeHtml(i.name)}${i.variant ? ` (${escapeHtml(i.variant)})` : ''} x${i.quantity}`
+      )
+      .join(', ');
+    resEl.innerHTML = `
+      <div class="flex justify-between items-center border-b pb-2">
+        <span class="font-bold text-slate-800">Mã đơn: ${escapeHtml(order.id)}${sourceNote}</span>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${order.status.includes('Chờ') ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}">${escapeHtml(order.status)}</span>
+      </div>
+      <div>Khách hàng: <strong>${escapeHtml(order.customer.fullName)}</strong> (${escapeHtml(order.customer.phone)})</div>
+      <div>Địa chỉ: <strong>${escapeHtml(order.customer.address)}</strong></div>
+      ${itemsSummary ? `<div>Sản phẩm: <span class="text-slate-700">${itemsSummary}</span></div>` : ''}
+      <div>Tổng tiền: <strong class="text-blue-600">${formatVND(order.totalAmount)}</strong></div>
+      <div>Phương thức: <strong>${escapeHtml(order.paymentMethod.toUpperCase())}</strong></div>
+    `;
+  } else {
+    resEl.innerHTML = `<span class="text-red-500 font-semibold">Không tìm thấy đơn hàng với mã ${escapeHtml(id)}</span>`;
+  }
+}
+
+// NewAI Assistant Chat Widget
+function toggleAiChat() {
+  const panel = document.getElementById('aiChatPanel');
+  if (!panel) return;
+  const isHidden = panel.classList.contains('hidden');
+  if (isHidden) {
+    panel.classList.remove('hidden');
+    document.getElementById('aiChatInput')?.focus();
+  } else {
+    panel.classList.add('hidden');
+  }
+}
+
+function sendQuickChat(text) {
+  const input = document.getElementById('aiChatInput');
+  if (input) input.value = text;
+  submitAiChat(new Event('submit'));
+}
+
+async function submitAiChat(e) {
+  e.preventDefault();
+  const input = document.getElementById('aiChatInput');
+  const sendBtn = document.getElementById('aiChatSendBtn');
+  const box = document.getElementById('aiChatMessages');
+  const msg = input?.value.trim();
+
+  if (!msg) return;
+
+  input.value = '';
+  sendBtn.disabled = true;
+
+  // Render user bubble
+  box.innerHTML += `
+    <div class="flex justify-end">
+      <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-3.5 py-2 max-w-[85%] shadow-sm">
+        ${escapeHtml(msg)}
+      </div>
+    </div>
+  `;
+  box.scrollTop = box.scrollHeight;
+
+  const loadingId = 'chat-loading-' + Date.now();
+  box.innerHTML += `
+    <div id="${loadingId}" class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2 max-w-[85%] text-slate-400">
+      Đang suy nghĩ...
+    </div>
+  `;
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, history: chatHistory })
+    });
+    const data = await res.json();
+    document.getElementById(loadingId)?.remove();
+
+    const replyText = data.reply || 'Xin lỗi, mình chưa hiểu ý bạn. Bạn thử hỏi lại nhé!';
+    chatHistory.push({ role: 'user', text: msg }, { role: 'model', text: replyText });
+
+    const formattedReply = escapeHtml(replyText)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+
+    const suggestedCards = (data.suggestedIds || [])
+      .map(id => getProductById(id))
+      .filter(Boolean)
+      .map(
+        p => `
+        <button type="button" onclick="viewProductDetail(${p.id})" class="w-full flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition">
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-10 h-10 rounded-lg object-cover shrink-0">
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-slate-800 text-xs truncate">${escapeHtml(p.name)}</div>
+            <div class="text-blue-600 font-extrabold text-xs">${formatVND(p.price)}</div>
+          </div>
+        </button>
+      `
+      )
+      .join('');
+
+    box.innerHTML += `
+      <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 max-w-[92%] text-slate-700 shadow-sm space-y-2">
+        <div>${formattedReply}</div>
+        ${suggestedCards ? `<div class="space-y-1.5 pt-1">${suggestedCards}</div>` : ''}
+      </div>
+    `;
+  } catch (err) {
+    document.getElementById(loadingId)?.remove();
+    box.innerHTML += `
+      <div class="bg-red-50 border border-red-200 rounded-2xl p-3 text-red-600 text-xs">
+        Không thể kết nối trợ lý AI lúc này.
+      </div>
+    `;
+  } finally {
+    sendBtn.disabled = false;
+    box.scrollTop = box.scrollHeight;
   }
 }
 
@@ -593,9 +931,16 @@ function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
   const toast = document.createElement('div');
 
-  const bg = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+  const bg =
+    type === 'success'
+      ? 'bg-green-600'
+      : type === 'error'
+        ? 'bg-red-600'
+        : type === 'warning'
+          ? 'bg-amber-600'
+          : 'bg-slate-900';
   toast.className = `${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto toast-enter`;
-  toast.innerHTML = `<span>${message}</span>`;
+  toast.textContent = message;
 
   container.appendChild(toast);
   setTimeout(() => {
