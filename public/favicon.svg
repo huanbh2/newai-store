@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bgGrad)"/>
+  <!-- Outer Chip Frame -->
+  <rect x="18" y="18" width="28" height="28" rx="5" stroke="#FFFFFF" stroke-width="3.5"/>
+  <!-- Inner Core -->
+  <rect x="26" y="26" width="12" height="12" rx="2.5" fill="#FFFFFF"/>
+  <!-- Top Pins -->
+  <path d="M25 11V18M32 11V18M39 11V18" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Bottom Pins -->
+  <path d="M25 46V53M32 46V53M39 46V53" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Left Pins -->
+  <path d="M11 25H18M11 32H18M11 39H18" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Right Pins -->
+  <path d="M46 25H53M46 32H53M46 39H53" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+</svg>
