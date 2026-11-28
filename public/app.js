@@ -2,7 +2,9 @@
 let allProducts = [];
 let products = [];
 let cart = JSON.parse(localStorage.getItem('newai_cart') || '[]');
-let orderHistory = JSON.parse(localStorage.getItem('newai_orders_history') || '[]');
+// Remove legacy cached orders from pre-DB version so lookup always reflects live database state
+localStorage.removeItem('newai_orders_history');
+let recentOrderIds = JSON.parse(localStorage.getItem('newai_recent_order_ids') || '[]');
 let currentCategory = 'all';
 let searchQuery = '';
 let sortBy = 'default';
@@ -694,8 +696,15 @@ async function submitOrder(e) {
 }
 
 function saveOrderLocally(order) {
-  orderHistory = [order, ...orderHistory.filter(o => o.id !== order.id)].slice(0, 10);
-  localStorage.setItem('newai_orders_history', JSON.stringify(orderHistory));
+  const entry = { id: order.id, totalAmount: order.totalAmount };
+  recentOrderIds = [entry, ...recentOrderIds.filter(o => o.id !== order.id)].slice(0, 5);
+  localStorage.setItem('newai_recent_order_ids', JSON.stringify(recentOrderIds));
+}
+
+function removeRecentOrderId(orderId) {
+  recentOrderIds = recentOrderIds.filter(o => o.id.toUpperCase() !== orderId.toUpperCase());
+  localStorage.setItem('newai_recent_order_ids', JSON.stringify(recentOrderIds));
+  renderRecentOrders();
 }
 
 // Success Modal
@@ -730,7 +739,7 @@ function openSuccessModal(order, emailInfo) {
         'Đã gửi email xác nhận đơn hàng thành công! Bạn có thể tra cứu lại bất kỳ lúc nào bằng mã đơn phía trên.';
     } else {
       emailStatusEl.textContent =
-        'Đơn hàng đã được lưu lại trong mục "Tra cứu đơn" trên trình duyệt của bạn.';
+        'Đơn hàng đã được lưu trên hệ thống. Bạn có thể dùng mã đơn phía trên để tra cứu lại bất kỳ lúc nào.';
     }
   }
 
@@ -763,13 +772,13 @@ function renderRecentOrders() {
   const list = document.getElementById('recentOrdersList');
   if (!sec || !list) return;
 
-  if (orderHistory.length === 0) {
+  if (recentOrderIds.length === 0) {
     sec.classList.add('hidden');
     return;
   }
 
   sec.classList.remove('hidden');
-  list.innerHTML = orderHistory
+  list.innerHTML = recentOrderIds
     .slice(0, 5)
     .map(
       o => `
@@ -793,43 +802,23 @@ async function trackOrderSubmit() {
   if (!id) return;
 
   let order = null;
-  let sourceNote = '';
+  let errorMsg = '';
 
   try {
     const res = await fetch(`/api/orders/${encodeURIComponent(id)}`);
     const data = await res.json();
-    if (data.success) {
+    if (res.ok && data.success) {
       order = data.data;
-      saveOrderLocally(order);
+    } else {
+      errorMsg = data.message || `Không tìm thấy đơn hàng với mã ${id}`;
+      removeRecentOrderId(id);
     }
   } catch (err) {
-    // Fallback to local order history if offline/serverless cold start
-  }
-
-  if (!order) {
-    order = orderHistory.find(o => o.id.toUpperCase() === id) || null;
-    if (order) {
-      sourceNote = ' (Bản lưu trên trình duyệt)';
-    }
+    errorMsg = 'Không thể kết nối máy chủ để tra cứu đơn hàng lúc này.';
   }
 
   resEl.classList.remove('hidden');
   if (order) {
-    const isExpiredLocally =
-      order.paymentMethod === 'vietqr' &&
-      order.status === 'Chờ thanh toán QR' &&
-      order.paymentExpiresAt &&
-      Date.now() > Date.parse(order.paymentExpiresAt);
-
-    if (isExpiredLocally) {
-      order = {
-        ...order,
-        status: 'Đã hủy',
-        cancelReason: 'Quá hạn thanh toán 24 giờ'
-      };
-      saveOrderLocally(order);
-    }
-
     const itemsSummary = (order.items || [])
       .map(
         i =>
@@ -873,7 +862,7 @@ async function trackOrderSubmit() {
 
     resEl.innerHTML = `
       <div class="flex justify-between items-center border-b pb-2">
-        <span class="font-bold text-slate-800">Mã đơn: ${escapeHtml(order.id)}${sourceNote}</span>
+        <span class="font-bold text-slate-800">Mã đơn: ${escapeHtml(order.id)}</span>
         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeColor}">${escapeHtml(order.status)}</span>
       </div>
       <div>Khách hàng: <strong>${escapeHtml(order.customer.fullName)}</strong> (${escapeHtml(order.customer.phone)})</div>
@@ -885,7 +874,7 @@ async function trackOrderSubmit() {
       ${qrBlockHtml}
     `;
   } else {
-    resEl.innerHTML = `<span class="text-red-500 font-semibold">Không tìm thấy đơn hàng với mã ${escapeHtml(id)}</span>`;
+    resEl.innerHTML = `<span class="text-red-500 font-semibold">${escapeHtml(errorMsg || `Không tìm thấy đơn hàng với mã ${id}`)}</span>`;
   }
 }
 
