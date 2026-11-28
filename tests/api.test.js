@@ -215,6 +215,7 @@ describe('NewAI Store API', () => {
 
   it('Auto-cancels unpaid VietQR orders after 24h and frees data via cleanup', async () => {
     const { _memoryOrders } = require('../lib/storage');
+    const { cacheDel } = require('../lib/cache');
 
     const createRes = await fetch(`${baseUrl}/api/orders`, {
       method: 'POST',
@@ -229,9 +230,10 @@ describe('NewAI Store API', () => {
     const { order } = await createRes.json();
     assert.ok(order.paymentExpiresAt);
 
-    // Backdate paymentExpiresAt by 25 hours to simulate overdue order
+    // Backdate paymentExpiresAt by 25 hours and clear cache to simulate overdue order lookup
     const stored = _memoryOrders.get(order.id);
     stored.paymentExpiresAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    await cacheDel(`newai:cache:order:${order.id}`);
 
     // Lookup should lazily transition status to 'Đã hủy'
     const trackRes = await fetch(`${baseUrl}/api/orders/${order.id}`);
@@ -264,6 +266,146 @@ describe('NewAI Store API', () => {
 
       const afterRes = await fetch(`${baseUrl}/api/orders/${order.id}`);
       assert.equal(afterRes.status, 404);
+    } finally {
+      delete process.env.ADMIN_PASSWORD;
+    }
+  });
+
+  it('Deduplicates rapid identical orders and atomically deducts & restores stock', async () => {
+    const beforeProdRes = await fetch(`${baseUrl}/api/products/2`);
+    const beforeProd = (await beforeProdRes.json()).data;
+    const startStock = beforeProd.stock;
+
+    const payload = {
+      customer: { fullName: 'Dedup Buyer', phone: '0966666666', address: 'Hanoi' },
+      items: [{ id: 2, quantity: 2 }],
+      paymentMethod: 'cod'
+    };
+
+    const firstRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    assert.equal(firstRes.status, 200);
+    const firstBody = await firstRes.json();
+    assert.equal(firstBody.deduplicated, undefined);
+
+    // Duplicate double-submit within 12s returns same order without deducting stock again
+    const dupRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    assert.equal(dupRes.status, 200);
+    const dupBody = await dupRes.json();
+    assert.equal(dupBody.deduplicated, true);
+    assert.equal(dupBody.order.id, firstBody.order.id);
+
+    const midProd = (await (await fetch(`${baseUrl}/api/products/2`)).json()).data;
+    assert.equal(midProd.stock, startStock - 2);
+
+    // Ordering more than available stock returns 400 and does not change stock
+    const overRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { fullName: 'Over Buyer', phone: '0955555555', address: 'Hue' },
+        items: [{ id: 2, quantity: 90 }],
+        paymentMethod: 'cod'
+      })
+    });
+    assert.equal(overRes.status, 400);
+
+    // Cancelling the order restores stock back to startStock
+    process.env.ADMIN_PASSWORD = 'stock-test-pass';
+    try {
+      const { token } = await (
+        await fetch(`${baseUrl}/api/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: 'stock-test-pass' })
+        })
+      ).json();
+
+      const cancelRes = await fetch(`${baseUrl}/api/admin/orders/${firstBody.order.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: 'Đã hủy' })
+      });
+      assert.equal(cancelRes.status, 200);
+
+      const afterProd = (await (await fetch(`${baseUrl}/api/products/2`)).json()).data;
+      assert.equal(afterProd.stock, startStock);
+    } finally {
+      delete process.env.ADMIN_PASSWORD;
+    }
+  });
+
+  it('Caches reads and supports Admin Product CRUD with automatic cache invalidation', async () => {
+    process.env.ADMIN_PASSWORD = 'prod-crud-pass';
+    try {
+      const { token } = await (
+        await fetch(`${baseUrl}/api/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: 'prod-crud-pass' })
+        })
+      ).json();
+
+      // Create product
+      const createRes = await fetch(`${baseUrl}/api/admin/products`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: 'NewAI Mouse Pro',
+          category: 'accessories',
+          price: 990000,
+          stock: 15,
+          variants: 'Đen, Trắng'
+        })
+      });
+      assert.equal(createRes.status, 200);
+      const createdProd = (await createRes.json()).data;
+      assert.equal(createdProd.name, 'NewAI Mouse Pro');
+
+      // First call populates cache (miss), second call hits cache
+      await fetch(`${baseUrl}/api/products`);
+      const h1 = await (await fetch(`${baseUrl}/api/health`)).json();
+      await fetch(`${baseUrl}/api/products`);
+      const h2 = await (await fetch(`${baseUrl}/api/health`)).json();
+      assert.ok(h2.cache.hits > h1.cache.hits);
+
+      // Update price invalidates cache and reflects immediately
+      const patchRes = await fetch(`${baseUrl}/api/admin/products/${createdProd.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ price: 890000, stock: 12 })
+      });
+      assert.equal(patchRes.status, 200);
+
+      const fetchedProd = (await (await fetch(`${baseUrl}/api/products/${createdProd.id}`)).json()).data;
+      assert.equal(fetchedProd.price, 890000);
+      assert.equal(fetchedProd.stock, 12);
+
+      // Delete product
+      const delRes = await fetch(`${baseUrl}/api/admin/products/${createdProd.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      assert.equal(delRes.status, 200);
+
+      const afterDel = await fetch(`${baseUrl}/api/products/${createdProd.id}`);
+      assert.equal(afterDel.status, 404);
     } finally {
       delete process.env.ADMIN_PASSWORD;
     }
