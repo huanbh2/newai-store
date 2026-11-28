@@ -11,6 +11,7 @@ let selectedDetailProduct = null;
 let selectedDetailVariant = '';
 let selectedDetailQty = 1;
 let chatHistory = [];
+let isAiChatBusy = false;
 
 // Format Currency VND
 function formatVND(amount) {
@@ -877,6 +878,8 @@ function sendQuickChat(text) {
 
 async function submitAiChat(e) {
   e.preventDefault();
+  if (isAiChatBusy) return;
+
   const input = document.getElementById('aiChatInput');
   const sendBtn = document.getElementById('aiChatSendBtn');
   const box = document.getElementById('aiChatMessages');
@@ -884,8 +887,12 @@ async function submitAiChat(e) {
 
   if (!msg) return;
 
+  isAiChatBusy = true;
   input.value = '';
+  input.disabled = true;
   sendBtn.disabled = true;
+  const originalSendHtml = sendBtn.innerHTML;
+  sendBtn.innerHTML = `<span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin inline-block"></span>`;
 
   // Render user bubble
   box.innerHTML += `
@@ -898,20 +905,52 @@ async function submitAiChat(e) {
   box.scrollTop = box.scrollHeight;
 
   const loadingId = 'chat-loading-' + Date.now();
+  const thinkingSteps = [
+    '🔍 Đang phân tích câu hỏi của bạn...',
+    '🛒 Đang tìm kiếm trong kho sản phẩm NewAI...',
+    '💡 Đang đối chiếu giá, cấu hình & ưu đãi...',
+    '✍️ Trợ lý AI đang suy nghĩ & soạn trả lời...'
+  ];
+  let stepIndex = 0;
+
   box.innerHTML += `
-    <div id="${loadingId}" class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2 max-w-[85%] text-slate-400">
-      Đang suy nghĩ...
+    <div id="${loadingId}" class="bg-white border border-blue-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[90%] shadow-sm space-y-1.5">
+      <div class="flex items-center gap-2 text-blue-700 font-semibold text-xs">
+        <span class="relative flex h-2.5 w-2.5 shrink-0">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
+        </span>
+        <span id="${loadingId}-step">${thinkingSteps[0]}</span>
+      </div>
+      <div class="flex items-center gap-1 pl-4">
+        <span class="chat-dot w-1.5 h-1.5 bg-blue-500 rounded-full inline-block"></span>
+        <span class="chat-dot w-1.5 h-1.5 bg-blue-500 rounded-full inline-block"></span>
+        <span class="chat-dot w-1.5 h-1.5 bg-blue-500 rounded-full inline-block"></span>
+      </div>
     </div>
   `;
   box.scrollTop = box.scrollHeight;
+
+  const stepTimer = setInterval(() => {
+    stepIndex = (stepIndex + 1) % thinkingSteps.length;
+    const stepEl = document.getElementById(`${loadingId}-step`);
+    if (stepEl) {
+      stepEl.textContent = thinkingSteps[stepIndex];
+    }
+  }, 1100);
+
+  const controller = new AbortController();
+  const fetchTimeout = setTimeout(() => controller.abort(), 12000);
 
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: msg, history: chatHistory })
+      body: JSON.stringify({ message: msg, history: chatHistory }),
+      signal: controller.signal
     });
     const data = await res.json();
+    clearInterval(stepTimer);
     document.getElementById(loadingId)?.remove();
 
     const replyText = data.reply || 'Xin lỗi, mình chưa hiểu ý bạn. Bạn thử hỏi lại nhé!';
@@ -945,14 +984,25 @@ async function submitAiChat(e) {
       </div>
     `;
   } catch (err) {
+    clearInterval(stepTimer);
     document.getElementById(loadingId)?.remove();
+    const errMsg =
+      err?.name === 'AbortError'
+        ? 'Trợ lý AI phản hồi hơi lâu, bạn vui lòng thử gửi lại nhé!'
+        : 'Không thể kết nối trợ lý AI lúc này.';
     box.innerHTML += `
       <div class="bg-red-50 border border-red-200 rounded-2xl p-3 text-red-600 text-xs">
-        Không thể kết nối trợ lý AI lúc này.
+        ${errMsg}
       </div>
     `;
   } finally {
+    clearInterval(stepTimer);
+    clearTimeout(fetchTimeout);
+    isAiChatBusy = false;
+    input.disabled = false;
     sendBtn.disabled = false;
+    sendBtn.innerHTML = originalSendHtml;
+    input.focus();
     box.scrollTop = box.scrollHeight;
   }
 }
