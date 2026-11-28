@@ -111,10 +111,16 @@
             <option value="Đã hủy">Đã hủy</option>
           </select>
         </div>
-        <button onclick="loadAdminOrders()" class="px-4 py-2 bg-slate-900 hover:bg-blue-600 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
-          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-          <span>Làm mới</span>
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="runAdminCleanup()" class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Dọn đơn hủy & giải phóng data</span>
+          </button>
+          <button onclick="loadAdminOrders()" class="px-4 py-2 bg-slate-900 hover:bg-blue-600 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Làm mới</span>
+          </button>
+        </div>
       </div>
 
       <!-- Orders Table -->
@@ -310,16 +316,41 @@
             <td class="py-3.5 px-4 whitespace-nowrap">
               <div class="font-extrabold text-slate-900">${formatVND(o.totalAmount)}</div>
               <div class="text-[11px] font-bold uppercase text-slate-500">${escapeHtml(o.paymentMethod)}</div>
+              ${o.status === 'Chờ thanh toán QR' && o.paymentExpiresAt ? `<div class="text-[10px] text-amber-700 mt-0.5">Hạn: ${escapeHtml(new Date(o.paymentExpiresAt).toLocaleString('vi-VN'))}</div>` : ''}
             </td>
             <td class="py-3.5 px-4 whitespace-nowrap">
               <select onchange="updateStatus('${escapeHtml(o.id)}', this.value)" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                 ${optionsHtml}
               </select>
+              ${o.cancelReason ? `<div class="text-[10px] text-red-600 mt-1">${escapeHtml(o.cancelReason)}</div>` : ''}
             </td>
           </tr>
         `;
         })
         .join('');
+    }
+
+    async function runAdminCleanup() {
+      if (!confirm('Xóa toàn bộ đơn "Đã hủy" (bao gồm đơn quá hạn thanh toán 24h) để giải phóng bộ nhớ?')) return;
+      try {
+        const res = await fetch('/api/admin/cleanup', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ purgeCancelled: true })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          alert(`Đã dọn xong: chuyển hủy ${data.expiredCount} đơn quá hạn, xóa ${data.purgedCount} đơn đã hủy.`);
+          await loadAdminOrders();
+        } else {
+          alert(data.message || 'Không thể dọn dẹp dữ liệu');
+        }
+      } catch (err) {
+        alert('Lỗi kết nối khi dọn dẹp dữ liệu');
+      }
     }
 
     async function updateStatus(orderId, newStatus) {

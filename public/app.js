@@ -713,7 +713,10 @@ function openSuccessModal(order, emailInfo) {
       const accName = escapeHtml(order.vietQrAccountName || 'NEWAI STORE');
       const bank = escapeHtml(order.vietQrBank || 'MB');
       const accNo = escapeHtml(order.vietQrAccount || '');
-      vietQrBankInfo.innerHTML = `Chủ tài khoản: <strong>${accName}</strong> (${bank}${accNo ? ` • ${accNo}` : ''})`;
+      const expiryStr = order.paymentExpiresAt
+        ? `<div class="text-[11px] text-amber-700 font-semibold mt-1">⏳ Hạn thanh toán: ${escapeHtml(new Date(order.paymentExpiresAt).toLocaleString('vi-VN'))} (tự hủy sau 24 giờ)</div>`
+        : '';
+      vietQrBankInfo.innerHTML = `Chủ tài khoản: <strong>${accName}</strong> (${bank}${accNo ? ` • ${accNo}` : ''})${expiryStr}`;
     }
     vietQrSection.classList.remove('hidden');
   } else {
@@ -812,6 +815,21 @@ async function trackOrderSubmit() {
 
   resEl.classList.remove('hidden');
   if (order) {
+    const isExpiredLocally =
+      order.paymentMethod === 'vietqr' &&
+      order.status === 'Chờ thanh toán QR' &&
+      order.paymentExpiresAt &&
+      Date.now() > Date.parse(order.paymentExpiresAt);
+
+    if (isExpiredLocally) {
+      order = {
+        ...order,
+        status: 'Đã hủy',
+        cancelReason: 'Quá hạn thanh toán 24 giờ'
+      };
+      saveOrderLocally(order);
+    }
+
     const itemsSummary = (order.items || [])
       .map(
         i =>
@@ -823,6 +841,12 @@ async function trackOrderSubmit() {
       order.paymentMethod === 'vietqr' &&
       order.status === 'Chờ thanh toán QR' &&
       order.vietQrUrl;
+
+    const expiryNoticeHtml = canPayQr && order.paymentExpiresAt
+      ? `<div class="text-[11px] text-amber-700 font-semibold">⏳ Hạn thanh toán đến: ${escapeHtml(new Date(order.paymentExpiresAt).toLocaleString('vi-VN'))}</div>`
+      : order.cancelReason
+        ? `<div class="text-[11px] text-red-600 font-semibold">Lý do hủy: ${escapeHtml(order.cancelReason)}</div>`
+        : '';
 
     const qrBlockHtml = canPayQr
       ? `
@@ -840,16 +864,24 @@ async function trackOrderSubmit() {
       </div>`
       : '';
 
+    const badgeColor =
+      order.status === 'Đã hủy'
+        ? 'bg-red-100 text-red-700'
+        : order.status.includes('Chờ')
+          ? 'bg-amber-100 text-amber-700'
+          : 'bg-green-100 text-green-700';
+
     resEl.innerHTML = `
       <div class="flex justify-between items-center border-b pb-2">
         <span class="font-bold text-slate-800">Mã đơn: ${escapeHtml(order.id)}${sourceNote}</span>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${order.status.includes('Chờ') ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}">${escapeHtml(order.status)}</span>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeColor}">${escapeHtml(order.status)}</span>
       </div>
       <div>Khách hàng: <strong>${escapeHtml(order.customer.fullName)}</strong> (${escapeHtml(order.customer.phone)})</div>
       <div>Địa chỉ: <strong>${escapeHtml(order.customer.address)}</strong></div>
       ${itemsSummary ? `<div>Sản phẩm: <span class="text-slate-700">${itemsSummary}</span></div>` : ''}
       <div>Tổng tiền: <strong class="text-blue-600">${formatVND(order.totalAmount)}</strong></div>
       <div>Phương thức: <strong>${escapeHtml(order.paymentMethod.toUpperCase())}</strong></div>
+      ${expiryNoticeHtml}
       ${qrBlockHtml}
     `;
   } else {

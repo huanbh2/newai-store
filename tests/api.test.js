@@ -189,4 +189,60 @@ describe('NewAI Store API', () => {
       delete process.env.ADMIN_PASSWORD;
     }
   });
+
+  it('Auto-cancels unpaid VietQR orders after 24h and frees data via cleanup', async () => {
+    const { _memoryOrders } = require('../lib/storage');
+
+    const createRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { fullName: 'Expired User', phone: '0988888888', address: 'HCM' },
+        items: [{ id: 1, quantity: 1 }],
+        paymentMethod: 'vietqr'
+      })
+    });
+    assert.equal(createRes.status, 200);
+    const { order } = await createRes.json();
+    assert.ok(order.paymentExpiresAt);
+
+    // Backdate paymentExpiresAt by 25 hours to simulate overdue order
+    const stored = _memoryOrders.get(order.id);
+    stored.paymentExpiresAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+
+    // Lookup should lazily transition status to 'Đã hủy'
+    const trackRes = await fetch(`${baseUrl}/api/orders/${order.id}`);
+    assert.equal(trackRes.status, 200);
+    const tracked = await trackRes.json();
+    assert.equal(tracked.data.status, 'Đã hủy');
+    assert.match(tracked.data.cancelReason, /24 giờ/);
+
+    // Admin cleanup purges cancelled orders
+    process.env.ADMIN_PASSWORD = 'cleanup-test-pass';
+    try {
+      const loginRes = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'cleanup-test-pass' })
+      });
+      const { token } = await loginRes.json();
+
+      const cleanupRes = await fetch(`${baseUrl}/api/admin/cleanup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ purgeCancelled: true })
+      });
+      assert.equal(cleanupRes.status, 200);
+      const cleanupBody = await cleanupRes.json();
+      assert.ok(cleanupBody.purgedCount >= 1);
+
+      const afterRes = await fetch(`${baseUrl}/api/orders/${order.id}`);
+      assert.equal(afterRes.status, 404);
+    } finally {
+      delete process.env.ADMIN_PASSWORD;
+    }
+  });
 });

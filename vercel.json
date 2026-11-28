@@ -4,6 +4,12 @@
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/api/(.*)", "destination": "/api/index.js" }
   ],
+  "crons": [
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "0 19 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(favicon\\.svg|favicon\\.ico|favicon-32x32\\.png|apple-touch-icon\\.png|og-image\\.png)",

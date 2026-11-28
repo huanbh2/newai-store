@@ -6,10 +6,12 @@ const { filterProducts, findProductById } = require('./lib/products');
 const { applyVoucherCode } = require('./lib/vouchers');
 const {
   ALLOWED_STATUSES,
+  PAYMENT_TIMEOUT_MS,
   saveOrder,
   getOrder,
   listOrders,
   updateOrderStatus,
+  cleanupExpiredAndCancelled,
   getStorageMode
 } = require('./lib/storage');
 const { isMailConfigured, sendOrderEmails } = require('./lib/mailer');
@@ -146,6 +148,12 @@ app.post('/api/orders', async (req, res) => {
   const rawAccountName = process.env.VIETQR_NAME || 'NEWAI STORE';
   const accountName = encodeURIComponent(rawAccountName);
 
+  const createdAtMs = Date.now();
+  const paymentExpiresAt =
+    normalizedMethod === 'vietqr'
+      ? new Date(createdAtMs + PAYMENT_TIMEOUT_MS).toISOString()
+      : null;
+
   const newOrder = {
     id: orderId,
     customer: {
@@ -163,7 +171,8 @@ app.post('/api/orders', async (req, res) => {
     paymentMethod: normalizedMethod,
     note: String(note || '').trim().slice(0, 300),
     status: normalizedMethod === 'vietqr' ? 'Chờ thanh toán QR' : 'Đang xử lý',
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(createdAtMs).toISOString(),
+    paymentExpiresAt,
     vietQrBank: bankId,
     vietQrAccount: accountNo,
     vietQrAccountName: rawAccountName,
@@ -262,6 +271,24 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
   }
   return res.json({ success: true, data: result.order });
+});
+
+app.post('/api/admin/cleanup', requireAdmin, async (req, res) => {
+  const purgeCancelled = Boolean(req.body?.purgeCancelled);
+  const summary = await cleanupExpiredAndCancelled({ purgeCancelled });
+  return res.json({ success: true, ...summary });
+});
+
+// Daily Vercel Cron cleanup endpoint (expires >24h unpaid QR orders & trims stale Redis index IDs)
+app.get('/api/cron/cleanup', async (req, res) => {
+  if (process.env.CRON_SECRET) {
+    const auth = req.headers.authorization || '';
+    if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+      return res.status(401).json({ success: false, message: 'Unauthorized cron request' });
+    }
+  }
+  const summary = await cleanupExpiredAndCancelled({ purgeCancelled: false });
+  return res.json({ success: true, ...summary });
 });
 
 if (require.main === module && !process.env.VERCEL) {
