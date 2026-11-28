@@ -704,9 +704,16 @@ function openSuccessModal(order, emailInfo) {
 
   const vietQrSection = document.getElementById('vietQrSection');
   const vietQrImg = document.getElementById('vietQrImage');
+  const vietQrBankInfo = document.getElementById('vietQrBankInfo');
 
   if (order.paymentMethod === 'vietqr' && order.vietQrUrl) {
     vietQrImg.src = order.vietQrUrl;
+    if (vietQrBankInfo) {
+      const accName = escapeHtml(order.vietQrAccountName || 'NEWAI STORE');
+      const bank = escapeHtml(order.vietQrBank || 'MB');
+      const accNo = escapeHtml(order.vietQrAccount || '');
+      vietQrBankInfo.innerHTML = `Chủ tài khoản: <strong>${accName}</strong> (${bank}${accNo ? ` • ${accNo}` : ''})`;
+    }
     vietQrSection.classList.remove('hidden');
   } else {
     vietQrSection.classList.add('hidden');
@@ -789,6 +796,7 @@ async function trackOrderSubmit() {
     const data = await res.json();
     if (data.success) {
       order = data.data;
+      saveOrderLocally(order);
     }
   } catch (err) {
     // Fallback to local order history if offline/serverless cold start
@@ -809,6 +817,28 @@ async function trackOrderSubmit() {
           `${escapeHtml(i.name)}${i.variant ? ` (${escapeHtml(i.variant)})` : ''} x${i.quantity}`
       )
       .join(', ');
+
+    const canPayQr =
+      order.paymentMethod === 'vietqr' &&
+      order.status === 'Chờ thanh toán QR' &&
+      order.vietQrUrl;
+
+    const qrBlockHtml = canPayQr
+      ? `
+      <div class="pt-3 mt-2 border-t border-slate-200 space-y-2.5">
+        <button type="button" onclick="document.getElementById('trackVietQrBox').classList.toggle('hidden')" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+          <span>Thanh toán ngay bằng VietQR (${formatVND(order.totalAmount)})</span>
+        </button>
+        <div id="trackVietQrBox" class="bg-white p-3 rounded-xl border border-slate-200 text-center space-y-2">
+          <img src="${escapeHtml(order.vietQrUrl)}" alt="VietQR" class="w-48 h-auto mx-auto rounded-lg border border-slate-100">
+          <div class="text-[11px] text-slate-600">
+            Ngân hàng: <strong>${escapeHtml(order.vietQrBank || 'MB')}</strong>${order.vietQrAccount ? ` • STK: <strong>${escapeHtml(order.vietQrAccount)}</strong>` : ''}<br>
+            Chủ TK: <strong>${escapeHtml(order.vietQrAccountName || 'NEWAI STORE')}</strong> • Nội dung: <strong>${escapeHtml(order.id)}</strong>
+          </div>
+        </div>
+      </div>`
+      : '';
+
     resEl.innerHTML = `
       <div class="flex justify-between items-center border-b pb-2">
         <span class="font-bold text-slate-800">Mã đơn: ${escapeHtml(order.id)}${sourceNote}</span>
@@ -819,6 +849,7 @@ async function trackOrderSubmit() {
       ${itemsSummary ? `<div>Sản phẩm: <span class="text-slate-700">${itemsSummary}</span></div>` : ''}
       <div>Tổng tiền: <strong class="text-blue-600">${formatVND(order.totalAmount)}</strong></div>
       <div>Phương thức: <strong>${escapeHtml(order.paymentMethod.toUpperCase())}</strong></div>
+      ${qrBlockHtml}
     `;
   } else {
     resEl.innerHTML = `<span class="text-red-500 font-semibold">Không tìm thấy đơn hàng với mã ${escapeHtml(id)}</span>`;

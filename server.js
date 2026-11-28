@@ -4,9 +4,22 @@ const path = require('path');
 
 const { filterProducts, findProductById } = require('./lib/products');
 const { applyVoucherCode } = require('./lib/vouchers');
-const { saveOrder, getOrder, getStorageMode } = require('./lib/storage');
+const {
+  ALLOWED_STATUSES,
+  saveOrder,
+  getOrder,
+  listOrders,
+  updateOrderStatus,
+  getStorageMode
+} = require('./lib/storage');
 const { isMailConfigured, sendOrderEmails } = require('./lib/mailer');
 const { handleAssistantChat } = require('./lib/assistant');
+const {
+  isAdminConfigured,
+  verifyAdminPassword,
+  signAdminToken,
+  verifyAdminToken
+} = require('./lib/adminAuth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,12 +28,18 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Admin UI page route
+app.get('/admin', (req, res) => {
+  res.sendFile('admin.html', { root: path.join(__dirname, 'public') });
+});
+
 // Health Check
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     storage: getStorageMode(),
     mailConfigured: isMailConfigured(),
+    adminConfigured: isAdminConfigured(),
     aiMode: process.env.GEMINI_API_KEY ? 'gemini' : 'local'
   });
 });
@@ -124,7 +143,8 @@ app.post('/api/orders', async (req, res) => {
 
   const bankId = process.env.VIETQR_BANK || 'MB';
   const accountNo = process.env.VIETQR_ACCOUNT || '0388889999';
-  const accountName = encodeURIComponent(process.env.VIETQR_NAME || 'NEWAI STORE');
+  const rawAccountName = process.env.VIETQR_NAME || 'NEWAI STORE';
+  const accountName = encodeURIComponent(rawAccountName);
 
   const newOrder = {
     id: orderId,
@@ -144,6 +164,9 @@ app.post('/api/orders', async (req, res) => {
     note: String(note || '').trim().slice(0, 300),
     status: normalizedMethod === 'vietqr' ? 'Chờ thanh toán QR' : 'Đang xử lý',
     createdAt: new Date().toISOString(),
+    vietQrBank: bankId,
+    vietQrAccount: accountNo,
+    vietQrAccountName: rawAccountName,
     vietQrUrl: `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(accountNo)}-compact2.png?amount=${totalAmount}&addInfo=${orderId}&accountName=${accountName}`
   };
 
@@ -173,6 +196,72 @@ app.post('/api/chat', async (req, res) => {
   const { message, history } = req.body || {};
   const result = await handleAssistantChat(message, Array.isArray(history) ? history : []);
   return res.json({ success: true, ...result });
+});
+
+// Admin Auth Middleware
+function requireAdmin(req, res, next) {
+  if (!isAdminConfigured()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Chưa cấu hình biến môi trường ADMIN_PASSWORD trên Vercel.'
+    });
+  }
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!verifyAdminToken(token)) {
+    return res.status(401).json({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+  }
+  return next();
+}
+
+app.post('/api/admin/login', (req, res) => {
+  if (!isAdminConfigured()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Chưa cấu hình ADMIN_PASSWORD trên Vercel Environment Variables.'
+    });
+  }
+  const { password } = req.body || {};
+  if (!verifyAdminPassword(password)) {
+    return res.status(401).json({ success: false, message: 'Mật khẩu quản trị không đúng.' });
+  }
+  return res.json({
+    success: true,
+    token: signAdminToken(),
+    storageMode: getStorageMode()
+  });
+});
+
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  const orders = await listOrders(100);
+  const stats = {
+    totalOrders: orders.length,
+    totalRevenue: orders
+      .filter(o => o.status !== 'Đã hủy')
+      .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
+    pendingQr: orders.filter(o => o.status === 'Chờ thanh toán QR').length,
+    processing: orders.filter(o => o.status === 'Đang xử lý' || o.status === 'Đang giao hàng').length,
+    completed: orders.filter(o => o.status === 'Hoàn thành' || o.status === 'Đã thanh toán').length
+  };
+  return res.json({
+    success: true,
+    storageMode: getStorageMode(),
+    allowedStatuses: ALLOWED_STATUSES,
+    stats,
+    data: orders
+  });
+});
+
+app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  const { status } = req.body || {};
+  const result = await updateOrderStatus(req.params.id, status);
+  if (result.error) {
+    return res.status(400).json({ success: false, message: result.error });
+  }
+  if (result.notFound) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+  }
+  return res.json({ success: true, data: result.order });
 });
 
 if (require.main === module && !process.env.VERCEL) {

@@ -120,4 +120,73 @@ describe('NewAI Store API', () => {
     assert.ok(body.reply.length > 0);
     assert.ok(Array.isArray(body.suggestedIds) && body.suggestedIds.length > 0);
   });
+
+  it('GET /admin serves dashboard and /api/admin enforces ADMIN_PASSWORD and manages orders', async () => {
+    const pageRes = await fetch(`${baseUrl}/admin`);
+    assert.equal(pageRes.status, 200);
+
+    // Without ADMIN_PASSWORD configured -> 503 fail closed
+    delete process.env.ADMIN_PASSWORD;
+    const unconfiguredRes = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'any' })
+    });
+    assert.equal(unconfiguredRes.status, 503);
+
+    // Configure ADMIN_PASSWORD and test login + order management
+    process.env.ADMIN_PASSWORD = 'super-secret-admin-pass';
+    try {
+      const badLogin = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'wrong' })
+      });
+      assert.equal(badLogin.status, 401);
+
+      const okLogin = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'super-secret-admin-pass' })
+      });
+      assert.equal(okLogin.status, 200);
+      const { token } = await okLogin.json();
+      assert.ok(token);
+
+      const unauthOrders = await fetch(`${baseUrl}/api/admin/orders`);
+      assert.equal(unauthOrders.status, 401);
+
+      const listRes = await fetch(`${baseUrl}/api/admin/orders`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      assert.equal(listRes.status, 200);
+      const listBody = await listRes.json();
+      assert.ok(listBody.data.length >= 1);
+      const targetId = listBody.data[0].id;
+
+      const patchBad = await fetch(`${baseUrl}/api/admin/orders/${targetId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: 'TrangThaiLinhTinh' })
+      });
+      assert.equal(patchBad.status, 400);
+
+      const patchOk = await fetch(`${baseUrl}/api/admin/orders/${targetId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: 'Đã thanh toán' })
+      });
+      assert.equal(patchOk.status, 200);
+      const patched = await patchOk.json();
+      assert.equal(patched.data.status, 'Đã thanh toán');
+    } finally {
+      delete process.env.ADMIN_PASSWORD;
+    }
+  });
 });
