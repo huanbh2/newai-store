@@ -902,6 +902,13 @@ function toggleAiChat() {
   }
 }
 
+function openTrackFromChat(orderId) {
+  openTrackOrderModal();
+  if (orderId) {
+    selectRecentOrder(orderId);
+  }
+}
+
 function sendQuickChat(text) {
   const input = document.getElementById('aiChatInput');
   if (input) input.value = text;
@@ -1009,10 +1016,20 @@ async function submitAiChat(e) {
       )
       .join('');
 
+    const actionBtnHtml =
+      data.action && data.action.type === 'open_track_modal'
+        ? `
+        <button type="button" onclick="openTrackFromChat('${escapeHtml(data.action.orderId || '')}')" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition text-center">
+          ${escapeHtml(data.action.label || 'Mở Tra cứu đơn')}
+        </button>
+      `
+        : '';
+
     box.innerHTML += `
       <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 max-w-[92%] text-slate-700 shadow-sm space-y-2">
         <div>${formattedReply}</div>
         ${suggestedCards ? `<div class="space-y-1.5 pt-1">${suggestedCards}</div>` : ''}
+        ${actionBtnHtml ? `<div class="pt-1">${actionBtnHtml}</div>` : ''}
       </div>
     `;
   } catch (err) {

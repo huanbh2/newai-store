@@ -119,6 +119,29 @@ describe('NewAI Store API', () => {
     assert.equal(body.success, true);
     assert.ok(body.reply.length > 0);
     assert.ok(Array.isArray(body.suggestedIds) && body.suggestedIds.length > 0);
+
+    // Direct order lookup inside chat
+    const createRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { fullName: 'Chat Lookup User', phone: '0977777777', address: 'Da Nang' },
+        items: [{ id: 1, quantity: 1 }],
+        paymentMethod: 'vietqr'
+      })
+    });
+    const { order } = await createRes.json();
+
+    const chatOrderRes = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: `Kiểm tra đơn ${order.id} giúp mình` })
+    });
+    assert.equal(chatOrderRes.status, 200);
+    const chatOrderBody = await chatOrderRes.json();
+    assert.equal(chatOrderBody.mode, 'order-lookup');
+    assert.match(chatOrderBody.reply, new RegExp(order.id));
+    assert.equal(chatOrderBody.action?.orderId, order.id);
   });
 
   it('GET /admin serves dashboard and /api/admin enforces ADMIN_PASSWORD and manages orders', async () => {
