@@ -13,7 +13,15 @@ const {
   deductStockBatch,
   restoreStockBatch
 } = require('./lib/products');
-const { applyVoucherCode } = require('./lib/vouchers');
+const {
+  listVouchers,
+  applyVoucherCode,
+  incrementVoucherUsage,
+  upsertVoucher,
+  deleteVoucher
+} = require('./lib/vouchers');
+const { getStorefrontMeta, updateStoreSettings } = require('./lib/storeMeta');
+const { listProductReviews, addProductReview } = require('./lib/reviews');
 const {
   ALLOWED_STATUSES,
   PAYMENT_TIMEOUT_MS,
@@ -28,6 +36,7 @@ const {
   acquireOrderIdempotency,
   storeOrderIdempotencyResult,
   checkRateLimit,
+  recordProductView,
   getCacheStats
 } = require('./lib/cache');
 const { isMailConfigured, sendOrderEmails } = require('./lib/mailer');
@@ -74,6 +83,31 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Storefront Metadata (Categories, Settings, Active Vouchers from DB + Redis Cache)
+app.get('/api/storefront-meta', async (req, res) => {
+  try {
+    const [meta, activeVouchers] = await Promise.all([
+      getStorefrontMeta(),
+      listVouchers({ onlyActive: true })
+    ]);
+    res.json({
+      success: true,
+      categories: meta.categories,
+      settings: meta.settings,
+      vouchers: activeVouchers.map(v => ({
+        code: v.code,
+        type: v.type,
+        value: v.value,
+        minOrder: v.minOrder,
+        description: v.description
+      }))
+    });
+  } catch (err) {
+    console.error('GET /api/storefront-meta error:', err.message);
+    res.status(500).json({ success: false, message: 'Không thể tải cấu hình cửa hàng' });
+  }
+});
+
 // Products Catalog (Redis-cached over Neon Postgres)
 app.get('/api/products', async (req, res) => {
   try {
@@ -91,28 +125,58 @@ app.get('/api/products/:id', async (req, res) => {
     if (!product) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm' });
     }
-    res.json({ success: true, data: product });
+    const [views, productReviews] = await Promise.all([
+      recordProductView(product.id),
+      listProductReviews(product.id, 20)
+    ]);
+    res.json({ success: true, data: { ...product, views, reviewList: productReviews } });
   } catch (err) {
     console.error('GET /api/products/:id error:', err.message);
     res.status(500).json({ success: false, message: 'Lỗi tải thông tin sản phẩm' });
   }
 });
 
-// Voucher Check
-app.post('/api/vouchers/apply', (req, res) => {
-  const { code, total } = req.body || {};
-  const result = applyVoucherCode(code, total);
-
-  if (!result.valid) {
-    return res.status(400).json({ success: false, message: result.message });
+app.post('/api/products/:id/reviews', async (req, res) => {
+  const rl = await checkRateLimit('review', getClientIp(req), 10, 60);
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, message: 'Bạn gửi đánh giá quá nhanh, vui lòng thử lại sau.' });
   }
 
-  return res.json({
-    success: true,
-    code: result.code,
-    discount: result.discount,
-    message: result.message
-  });
+  try {
+    const result = await addProductReview(req.params.id, req.body || {});
+    if (result.notFound) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm' });
+    }
+    if (result.error) {
+      return res.status(400).json({ success: false, message: result.error });
+    }
+    return res.json({ success: true, data: result.review });
+  } catch (err) {
+    console.error('POST /api/products/:id/reviews error:', err.message);
+    return res.status(500).json({ success: false, message: 'Lỗi khi lưu đánh giá' });
+  }
+});
+
+// Voucher Check (DB-backed)
+app.post('/api/vouchers/apply', async (req, res) => {
+  try {
+    const { code, total } = req.body || {};
+    const result = await applyVoucherCode(code, total);
+
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.message });
+    }
+
+    return res.json({
+      success: true,
+      code: result.code,
+      discount: result.discount,
+      message: result.message
+    });
+  } catch (err) {
+    console.error('POST /api/vouchers/apply error:', err.message);
+    return res.status(500).json({ success: false, message: 'Lỗi kiểm tra mã giảm giá' });
+  }
 });
 
 // Create Order (Idempotent deduplication + atomic stock deduction + server-side pricing)
@@ -203,11 +267,16 @@ app.post('/api/orders', async (req, res) => {
       return res.status(400).json({ success: false, message: stockCheck.message });
     }
 
-    const shippingFee = subtotal > 2000000 ? 0 : 30000;
+    const meta = await getStorefrontMeta();
+    const freeThresh = Number(meta.settings?.freeShippingThreshold ?? 2000000);
+    const baseShip = Number(meta.settings?.shippingFee ?? 30000);
+    const timeoutHrs = Number(meta.settings?.paymentTimeoutHours ?? 24);
+    const shippingFee = subtotal >= freeThresh ? 0 : baseShip;
+
     let discount = 0;
     let appliedCode = null;
     if (voucherCodeRaw) {
-      const voucherCheck = applyVoucherCode(voucherCodeRaw, subtotal);
+      const voucherCheck = await applyVoucherCode(voucherCodeRaw, subtotal);
       if (voucherCheck.valid) {
         discount = voucherCheck.discount;
         appliedCode = voucherCheck.code;
@@ -225,7 +294,7 @@ app.post('/api/orders', async (req, res) => {
     const createdAtMs = Date.now();
     const paymentExpiresAt =
       normalizedMethod === 'vietqr'
-        ? new Date(createdAtMs + PAYMENT_TIMEOUT_MS).toISOString()
+        ? new Date(createdAtMs + timeoutHrs * 60 * 60 * 1000).toISOString()
         : null;
 
     const newOrder = {
@@ -262,6 +331,9 @@ app.post('/api/orders', async (req, res) => {
       throw saveErr;
     }
 
+    if (appliedCode) {
+      await incrementVoucherUsage(appliedCode);
+    }
     await storeOrderIdempotencyResult(orderSignature, newOrder, 20);
     const emailResult = await sendOrderEmails(newOrder);
 
@@ -448,6 +520,56 @@ app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('DELETE /api/admin/products/:id error:', err.message);
     return res.status(500).json({ success: false, message: 'Lỗi xóa sản phẩm' });
+  }
+});
+
+// Admin Vouchers CRUD
+app.get('/api/admin/vouchers', requireAdmin, async (req, res) => {
+  try {
+    const data = await listVouchers();
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi tải danh sách mã giảm giá' });
+  }
+});
+
+app.post('/api/admin/vouchers', requireAdmin, async (req, res) => {
+  try {
+    const result = await upsertVoucher(req.body);
+    if (result.error) return res.status(400).json({ success: false, message: result.error });
+    return res.json({ success: true, data: result.voucher });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi lưu mã giảm giá' });
+  }
+});
+
+app.delete('/api/admin/vouchers/:code', requireAdmin, async (req, res) => {
+  try {
+    const result = await deleteVoucher(req.params.code);
+    if (result.error) return res.status(400).json({ success: false, message: result.error });
+    if (result.notFound) return res.status(404).json({ success: false, message: 'Không tìm thấy mã giảm giá' });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi xóa mã giảm giá' });
+  }
+});
+
+// Admin Store Settings
+app.get('/api/admin/settings', requireAdmin, async (req, res) => {
+  try {
+    const meta = await getStorefrontMeta();
+    return res.json({ success: true, data: meta.settings });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi tải cài đặt shop' });
+  }
+});
+
+app.patch('/api/admin/settings', requireAdmin, async (req, res) => {
+  try {
+    const updated = await updateStoreSettings(req.body || {});
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Lỗi cập nhật cài đặt shop' });
   }
 });
 

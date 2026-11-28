@@ -23,7 +23,7 @@
         </a>
         <div>
           <div class="font-extrabold text-lg text-slate-900 leading-tight">NewAI Store Admin</div>
-          <div class="text-[11px] text-slate-500">Quản lý đơn hàng, tồn kho & sản phẩm</div>
+          <div class="text-[11px] text-slate-500">Quản lý đơn hàng, sản phẩm, voucher & cài đặt</div>
         </div>
       </div>
       <div class="flex items-center gap-3">
@@ -80,26 +80,31 @@
     <div id="postgresHintBanner" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-blue-900">
       <i data-lucide="database" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
       <div>
-        <div class="font-bold">Sẵn sàng kết nối Neon PostgreSQL</div>
+        <div class="font-bold">Chưa kết nối Neon PostgreSQL</div>
         <p class="text-xs text-blue-800 mt-0.5">
-          Code đã tích hợp sẵn Neon Postgres + Redis Cache. Hãy vào <strong>Vercel → Storage → Neon (Postgres Free)</strong> → <strong>Connect Project</strong> vào <code>newai-store</code> rồi <strong>Redeploy</strong> để lưu đơn hàng & danh mục sản phẩm vào PostgreSQL vĩnh viễn.
+          Hãy vào <strong>Vercel → Storage → Neon (Postgres Free)</strong> → <strong>Connect Project</strong> vào <code>newai-store</code> rồi <strong>Redeploy</strong> để lưu đơn hàng, sản phẩm, voucher và đánh giá vào PostgreSQL vĩnh viễn.
         </p>
       </div>
     </div>
 
     <!-- Tab Switcher -->
-    <div class="flex items-center gap-2 border-b border-slate-200 pb-3">
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
       <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition">
-        📦 Quản lý Đơn hàng
+        📦 Đơn hàng
       </button>
       <button id="tabProductsBtn" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
-        🛍️ Quản lý Sản phẩm & Kho
+        🛍️ Sản phẩm & Kho
+      </button>
+      <button id="tabVouchersBtn" onclick="switchAdminTab('vouchers')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+        🎟️ Mã giảm giá
+      </button>
+      <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+        ⚙️ Cài đặt Shop
       </button>
     </div>
 
     <!-- TAB 1: ORDERS -->
     <section id="ordersTabContent" class="space-y-6">
-      <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500 font-semibold">Tổng đơn hàng</div>
@@ -119,7 +124,6 @@
         </div>
       </div>
 
-      <!-- Filters & Controls -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div class="flex flex-1 gap-2">
@@ -146,7 +150,6 @@
           </div>
         </div>
 
-        <!-- Orders Table -->
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
@@ -169,7 +172,6 @@
 
     <!-- TAB 2: PRODUCTS & STOCK -->
     <section id="productsTabContent" class="hidden space-y-6">
-      <!-- Add Product Form -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="font-bold text-slate-900 text-sm sm:text-base">Thêm sản phẩm mới vào PostgreSQL</h2>
@@ -183,6 +185,8 @@
             <option value="smarthome">Nhà thông minh</option>
             <option value="accessories">Phụ kiện công nghệ</option>
             <option value="software">Phần mềm & Bản quyền</option>
+            <option value="ai_pc">Mini PC & Workstation AI</option>
+            <option value="robotics">Robot & Tự động hóa</option>
           </select>
           <input type="number" id="newProdPrice" required min="0" placeholder="Giá bán (VNĐ) *" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
           <input type="number" id="newProdOrigPrice" min="0" placeholder="Giá gốc (tùy chọn)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
@@ -197,11 +201,13 @@
         </form>
       </div>
 
-      <!-- Products Inventory Table -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="font-bold text-slate-900 text-sm">Danh mục sản phẩm & Tồn kho</h3>
-          <button onclick="loadAdminProducts()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div class="flex flex-1 gap-2 items-center">
+            <input type="text" id="adminProdSearch" oninput="renderProductsTable()" placeholder="Tìm theo tên hoặc #ID sản phẩm..." class="flex-1 max-w-sm text-xs sm:text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            <span id="adminProdCountBadge" class="text-xs font-bold text-slate-500">0 món</span>
+          </div>
+          <button onclick="loadAdminProducts()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
             Tải lại
           </button>
         </div>
@@ -222,12 +228,90 @@
       </div>
     </section>
 
+    <!-- TAB 3: VOUCHERS -->
+    <section id="vouchersTabContent" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <h2 class="font-bold text-slate-900 text-sm sm:text-base">Tạo / Cập nhật Mã giảm giá (PostgreSQL)</h2>
+        <form id="voucherForm" onsubmit="handleSaveVoucher(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+          <input type="text" id="vCode" required placeholder="Mã (vd: SALE50K) *" class="uppercase px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
+          <select id="vType" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            <option value="fixed">Giảm tiền cố định (VNĐ)</option>
+            <option value="percent">Giảm theo phần trăm (%)</option>
+          </select>
+          <input type="number" id="vValue" required min="1" placeholder="Giá trị giảm *" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          <input type="number" id="vMinOrder" min="0" value="0" placeholder="Đơn tối thiểu (VNĐ)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          <input type="number" id="vMaxUses" min="1" placeholder="Giới hạn lượt (để trống=Vô hạn)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          <button type="submit" class="py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition">
+            Lưu Voucher
+          </button>
+          <input type="text" id="vDesc" placeholder="Mô tả hiển thị cho khách (vd: Giảm 50.000đ cho đơn từ 1 triệu)" class="sm:col-span-2 lg:col-span-6 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold">
+                <th class="py-3 px-4">Mã Voucher</th>
+                <th class="py-3 px-4">Mức giảm</th>
+                <th class="py-3 px-4">Đơn tối thiểu</th>
+                <th class="py-3 px-4">Đã dùng</th>
+                <th class="py-3 px-4">Trạng thái</th>
+                <th class="py-3 px-4 text-right">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="vouchersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STORE SETTINGS -->
+    <section id="settingsTabContent" class="hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 max-w-2xl space-y-4">
+        <h2 class="font-bold text-slate-900 text-base">Cài đặt Cửa hàng (PostgreSQL + Redis Cache)</h2>
+        <form onsubmit="handleSaveSettings(event)" class="space-y-4 text-xs sm:text-sm">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Tên cửa hàng</label>
+            <input type="text" id="setStoreName" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Thanh thông báo khuyến mãi trên cùng</label>
+            <input type="text" id="setAnnouncement" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Phí ship (VNĐ)</label>
+              <input type="number" id="setShipFee" min="0" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Ngưỡng Freeship (VNĐ)</label>
+              <input type="number" id="setFreeThresh" min="0" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Hạn thanh toán QR (giờ)</label>
+              <input type="number" id="setTimeoutHrs" min="1" max="168" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Email hỗ trợ</label>
+            <input type="email" id="setSupportEmail" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+          </div>
+          <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition">
+            Lưu cấu hình cửa hàng
+          </button>
+        </form>
+      </div>
+    </section>
+
   </main>
 
   <script>
     let adminToken = sessionStorage.getItem('newai_admin_token') || '';
     let allOrders = [];
     let allAdminProducts = [];
+    let allVouchers = [];
     let allowedStatuses = [
       'Chờ thanh toán QR',
       'Đang xử lý',
@@ -258,24 +342,23 @@
     });
 
     function switchAdminTab(tab) {
-      const ordersSec = document.getElementById('ordersTabContent');
-      const prodSec = document.getElementById('productsTabContent');
-      const ordersBtn = document.getElementById('tabOrdersBtn');
-      const prodBtn = document.getElementById('tabProductsBtn');
-
-      if (tab === 'products') {
-        ordersSec.classList.add('hidden');
-        prodSec.classList.remove('hidden');
-        prodBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition';
-        ordersBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
-        loadAdminProducts();
-      } else {
-        prodSec.classList.add('hidden');
-        ordersSec.classList.remove('hidden');
-        ordersBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition';
-        prodBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
-        loadAdminOrders();
+      const tabs = ['orders', 'products', 'vouchers', 'settings'];
+      for (const t of tabs) {
+        const sec = document.getElementById(`${t}TabContent`);
+        const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
+        if (t === tab) {
+          sec.classList.remove('hidden');
+          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
+        }
       }
+
+      if (tab === 'orders') loadAdminOrders();
+      else if (tab === 'products') loadAdminProducts();
+      else if (tab === 'vouchers') loadAdminVouchers();
+      else if (tab === 'settings') loadAdminSettings();
     }
 
     async function handleAdminLogin(e) {
@@ -359,17 +442,12 @@
         const res = await fetch('/api/admin/orders', {
           headers: { Authorization: `Bearer ${adminToken}` }
         });
-        if (res.status === 401) {
-          logoutAdmin();
-          return;
-        }
+        if (res.status === 401) return logoutAdmin();
         const data = await res.json();
         if (!data.success) return;
 
         allOrders = data.data || [];
-        if (Array.isArray(data.allowedStatuses)) {
-          allowedStatuses = data.allowedStatuses;
-        }
+        if (Array.isArray(data.allowedStatuses)) allowedStatuses = data.allowedStatuses;
 
         document.getElementById('statTotalOrders').textContent = data.stats.totalOrders;
         document.getElementById('statRevenue').textContent = formatVND(data.stats.totalRevenue);
@@ -459,10 +537,7 @@
       try {
         const res = await fetch('/api/admin/cleanup', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`
-          },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
           body: JSON.stringify({ purgeCancelled: true })
         });
         const data = await res.json();
@@ -478,48 +553,36 @@
     }
 
     async function updateStatus(orderId, newStatus) {
-      try {
-        const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`
-          },
-          body: JSON.stringify({ status: newStatus })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          await loadAdminOrders();
-        } else {
-          alert(data.message || 'Không thể cập nhật trạng thái');
-        }
-      } catch (err) {
-        alert('Lỗi kết nối khi cập nhật trạng thái');
-      }
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ status: newStatus })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) await loadAdminOrders();
+      else alert(data.message || 'Không thể cập nhật trạng thái');
     }
 
-    // --- Admin Product & Stock Management ---
+    // --- Products ---
     async function loadAdminProducts() {
-      try {
-        const res = await fetch('/api/admin/products', {
-          headers: { Authorization: `Bearer ${adminToken}` }
-        });
-        if (res.status === 401) {
-          logoutAdmin();
-          return;
-        }
-        const data = await res.json();
-        if (!data.success) return;
-        allAdminProducts = data.data || [];
-        renderProductsTable();
-      } catch (err) {
-        console.error(err);
-      }
+      const res = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${adminToken}` } });
+      if (res.status === 401) return logoutAdmin();
+      const data = await res.json();
+      if (!data.success) return;
+      allAdminProducts = data.data || [];
+      renderProductsTable();
     }
 
     function renderProductsTable() {
+      const q = (document.getElementById('adminProdSearch')?.value || '').trim().toLowerCase();
+      const filtered = allAdminProducts.filter(p => {
+        if (!q) return true;
+        return `${p.id} ${p.name} ${p.categoryName}`.toLowerCase().includes(q);
+      });
+      document.getElementById('adminProdCountBadge').textContent = `${filtered.length} / ${allAdminProducts.length} món`;
+
       const tbody = document.getElementById('productsTableBody');
-      tbody.innerHTML = allAdminProducts
+      tbody.innerHTML = filtered
         .map(
           p => `
         <tr class="hover:bg-slate-50/70">
@@ -545,12 +608,8 @@
             </label>
           </td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-            <button onclick="saveProductRow(${p.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">
-              Lưu
-            </button>
-            <button onclick="deleteProductRow(${p.id}, '${escapeHtml(p.name)}')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition">
-              Xóa
-            </button>
+            <button onclick="saveProductRow(${p.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Lưu</button>
+            <button onclick="deleteProductRow(${p.id}, '${escapeHtml(p.name)}')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition">Xóa</button>
           </td>
         </tr>
       `
@@ -571,13 +630,9 @@
         badge: document.getElementById('newProdBadge').value.trim(),
         description: document.getElementById('newProdDesc').value.trim()
       };
-
       const res = await fetch('/api/admin/products', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -586,30 +641,21 @@
         document.getElementById('newProdStock').value = '20';
         await loadAdminProducts();
         alert('Đã thêm sản phẩm mới thành công!');
-      } else {
-        alert(data.message || 'Không thể thêm sản phẩm');
-      }
+      } else alert(data.message || 'Không thể thêm sản phẩm');
     }
 
     async function saveProductRow(id) {
       const price = Number(document.getElementById(`prodPrice-${id}`).value);
       const stock = Number(document.getElementById(`prodStock-${id}`).value);
       const isActive = document.getElementById(`prodActive-${id}`).checked;
-
       const res = await fetch(`/api/admin/products/${id}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ price, stock, isActive })
       });
       const data = await res.json();
-      if (res.ok && data.success) {
-        await loadAdminProducts();
-      } else {
-        alert(data.message || 'Lỗi lưu sản phẩm');
-      }
+      if (res.ok && data.success) await loadAdminProducts();
+      else alert(data.message || 'Lỗi lưu sản phẩm');
     }
 
     async function deleteProductRow(id, name) {
@@ -619,11 +665,119 @@
         headers: { Authorization: `Bearer ${adminToken}` }
       });
       const data = await res.json();
+      if (res.ok && data.success) await loadAdminProducts();
+      else alert(data.message || 'Không thể xóa sản phẩm');
+    }
+
+    // --- Vouchers ---
+    async function loadAdminVouchers() {
+      const res = await fetch('/api/admin/vouchers', { headers: { Authorization: `Bearer ${adminToken}` } });
+      if (res.status === 401) return logoutAdmin();
+      const data = await res.json();
+      if (!data.success) return;
+      allVouchers = data.data || [];
+      renderVouchersTable();
+    }
+
+    function renderVouchersTable() {
+      const tbody = document.getElementById('vouchersTableBody');
+      tbody.innerHTML = allVouchers
+        .map(
+          v => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4 font-mono font-extrabold text-blue-600">${escapeHtml(v.code)}<div class="font-sans text-[11px] font-normal text-slate-500">${escapeHtml(v.description)}</div></td>
+          <td class="py-3 px-4 font-bold">${v.type === 'percent' ? `${v.value}%` : formatVND(v.value)}</td>
+          <td class="py-3 px-4">${v.minOrder > 0 ? formatVND(v.minOrder) : '0đ'}</td>
+          <td class="py-3 px-4 font-semibold">${v.usedCount}${v.maxUses ? ` / ${v.maxUses}` : ' (Vô hạn)'}</td>
+          <td class="py-3 px-4">
+            <button onclick="toggleVoucherActive('${escapeHtml(v.code)}', ${!v.isActive})" class="px-2.5 py-1 rounded-full text-xs font-bold ${v.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'}">
+              ${v.isActive ? 'Đang bật' : 'Đã tắt'}
+            </button>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <button onclick="deleteAdminVoucher('${escapeHtml(v.code)}')" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg">Xóa</button>
+          </td>
+        </tr>
+      `
+        )
+        .join('');
+    }
+
+    async function handleSaveVoucher(e) {
+      e.preventDefault();
+      const payload = {
+        code: document.getElementById('vCode').value.trim(),
+        type: document.getElementById('vType').value,
+        value: Number(document.getElementById('vValue').value),
+        minOrder: Number(document.getElementById('vMinOrder').value || 0),
+        maxUses: document.getElementById('vMaxUses').value || null,
+        description: document.getElementById('vDesc').value.trim(),
+        isActive: true
+      };
+      const res = await fetch('/api/admin/vouchers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
       if (res.ok && data.success) {
-        await loadAdminProducts();
-      } else {
-        alert(data.message || 'Không thể xóa sản phẩm');
-      }
+        document.getElementById('voucherForm').reset();
+        await loadAdminVouchers();
+      } else alert(data.message || 'Không thể lưu voucher');
+    }
+
+    async function toggleVoucherActive(code, nextActive) {
+      const v = allVouchers.find(item => item.code === code);
+      if (!v) return;
+      const res = await fetch('/api/admin/vouchers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ ...v, isActive: nextActive })
+      });
+      if (res.ok) await loadAdminVouchers();
+    }
+
+    async function deleteAdminVoucher(code) {
+      if (!confirm(`Xóa mã giảm giá ${code}?`)) return;
+      const res = await fetch(`/api/admin/vouchers/${encodeURIComponent(code)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      if (res.ok) await loadAdminVouchers();
+    }
+
+    // --- Settings ---
+    async function loadAdminSettings() {
+      const res = await fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${adminToken}` } });
+      if (res.status === 401) return logoutAdmin();
+      const data = await res.json();
+      if (!data.success) return;
+      const s = data.data;
+      document.getElementById('setStoreName').value = s.storeName || '';
+      document.getElementById('setAnnouncement').value = s.announcementBar || '';
+      document.getElementById('setShipFee').value = s.shippingFee ?? 30000;
+      document.getElementById('setFreeThresh').value = s.freeShippingThreshold ?? 2000000;
+      document.getElementById('setTimeoutHrs').value = s.paymentTimeoutHours ?? 24;
+      document.getElementById('setSupportEmail').value = s.supportEmail || '';
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      const payload = {
+        storeName: document.getElementById('setStoreName').value.trim(),
+        announcementBar: document.getElementById('setAnnouncement').value.trim(),
+        shippingFee: Number(document.getElementById('setShipFee').value),
+        freeShippingThreshold: Number(document.getElementById('setFreeThresh').value),
+        paymentTimeoutHours: Number(document.getElementById('setTimeoutHrs').value),
+        supportEmail: document.getElementById('setSupportEmail').value.trim()
+      };
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) alert('Đã lưu cài đặt cửa hàng thành công!');
+      else alert('Lỗi khi lưu cài đặt');
     }
   </script>
 </body>

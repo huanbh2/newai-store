@@ -30,17 +30,18 @@ describe('NewAI Store API', () => {
     assert.ok(['memory', 'redis'].includes(body.storage));
   });
 
-  it('GET /api/products filters and sorts correctly', async () => {
+  it('GET /api/products returns 100 items and filters/sorts correctly', async () => {
     const allRes = await fetch(`${baseUrl}/api/products`);
     const allBody = await allRes.json();
     assert.equal(allRes.status, 200);
     assert.equal(allBody.success, true);
-    assert.equal(allBody.count, 8);
+    assert.equal(allBody.count, 100);
     assert.ok(Array.isArray(allBody.data[0].variants));
 
-    const catRes = await fetch(`${baseUrl}/api/products?category=wearable&sort=price_asc`);
+    const catRes = await fetch(`${baseUrl}/api/products?category=wearable&sort=price_asc&maxPrice=3000000`);
     const catBody = await catRes.json();
-    assert.equal(catBody.count, 3);
+    assert.ok(catBody.count >= 3);
+    assert.ok(catBody.data.every(p => p.category === 'wearable' && p.price <= 3000000));
     assert.ok(catBody.data[0].price <= catBody.data[1].price);
   });
 
@@ -406,6 +407,77 @@ describe('NewAI Store API', () => {
 
       const afterDel = await fetch(`${baseUrl}/api/products/${createdProd.id}`);
       assert.equal(afterDel.status, 404);
+    } finally {
+      delete process.env.ADMIN_PASSWORD;
+    }
+  });
+
+  it('Supports storefront meta, product reviews, Redis trending views, and Admin Vouchers/Settings', async () => {
+    const metaRes = await fetch(`${baseUrl}/api/storefront-meta`);
+    assert.equal(metaRes.status, 200);
+    const metaBody = await metaRes.json();
+    assert.equal(metaBody.categories.length, 7);
+    assert.ok(metaBody.vouchers.some(v => v.code === 'NEWAI2026'));
+
+    // Product view increments trending & reviews persist
+    const revRes = await fetch(`${baseUrl}/api/products/1/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ authorName: 'Minh Tuan', rating: 5, comment: 'Loa thông minh rất nhạy!' })
+    });
+    assert.equal(revRes.status, 200);
+
+    await fetch(`${baseUrl}/api/products/1`);
+    const detailRes = await fetch(`${baseUrl}/api/products/1`);
+    const detailBody = await detailRes.json();
+    assert.ok(detailBody.data.views >= 2);
+    assert.ok(detailBody.data.reviewList.some(r => r.authorName === 'Minh Tuan'));
+
+    // Admin Vouchers & Settings
+    process.env.ADMIN_PASSWORD = 'meta-admin-pass';
+    try {
+      const { token } = await (
+        await fetch(`${baseUrl}/api/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: 'meta-admin-pass' })
+        })
+      ).json();
+
+      const saveVRes = await fetch(`${baseUrl}/api/admin/vouchers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          code: 'TEST50K',
+          type: 'fixed',
+          value: 50000,
+          minOrder: 500000,
+          description: 'Test 50k'
+        })
+      });
+      assert.equal(saveVRes.status, 200);
+
+      const applyVRes = await fetch(`${baseUrl}/api/vouchers/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'TEST50K', total: 600000 })
+      });
+      assert.equal(applyVRes.status, 200);
+      assert.equal((await applyVRes.json()).discount, 50000);
+
+      const delVRes = await fetch(`${baseUrl}/api/admin/vouchers/TEST50K`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      assert.equal(delVRes.status, 200);
+
+      const setRes = await fetch(`${baseUrl}/api/admin/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ shippingFee: 25000 })
+      });
+      assert.equal(setRes.status, 200);
+      assert.equal((await setRes.json()).data.shippingFee, 25000);
     } finally {
       delete process.env.ADMIN_PASSWORD;
     }

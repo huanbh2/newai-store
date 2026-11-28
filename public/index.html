@@ -58,8 +58,8 @@
 <body class="bg-slate-50 text-slate-800 antialiased flex flex-col min-h-screen">
 
   <!-- Top Announcement Bar -->
-  <div class="bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-600 text-white text-xs sm:text-sm py-2 px-4 text-center font-medium shadow-sm">
-    🎉 Khai trương cửa hàng NewAI Store (newai.id.vn) - Nhập mã <span class="bg-white/20 px-2 py-0.5 rounded font-bold underline cursor-pointer" onclick="copyVoucher('NEWAI2026')">NEWAI2026</span> giảm ngay 10%! Miễn phí vận chuyển đơn từ 2 triệu.
+  <div id="announcementBar" class="bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-600 text-white text-xs sm:text-sm py-2 px-4 text-center font-medium shadow-sm">
+    <span id="announcementBarText">🎉 Khai trương cửa hàng NewAI Store (newai.id.vn) - Nhập mã <span class="bg-white/20 px-2 py-0.5 rounded font-bold underline cursor-pointer" onclick="copyVoucher('NEWAI2026')">NEWAI2026</span> giảm ngay 10%! Miễn phí vận chuyển đơn từ 2 triệu.</span>
   </div>
 
   <!-- Header / Navigation -->
@@ -196,46 +196,55 @@
   <main id="productsSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
     
     <!-- Filter & Sort Bar -->
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
-      
-      <!-- Category Tabs -->
-      <div class="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 scrollbar-none" id="categoryTabs">
+    <div class="space-y-4 mb-6">
+      <!-- Category Tabs (Populated dynamically from PostgreSQL categories) -->
+      <div class="flex items-center gap-2 overflow-x-auto w-full pb-2 scrollbar-none" id="categoryTabs">
         <button onclick="setCategory('all')" data-cat="all" class="cat-pill active-cat px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
           Tất cả
         </button>
-        <button onclick="setCategory('ai_device')" data-cat="ai_device" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          Thiết bị AI
-        </button>
-        <button onclick="setCategory('wearable')" data-cat="wearable" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          Thiết bị đeo
-        </button>
-        <button onclick="setCategory('smarthome')" data-cat="smarthome" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          Nhà thông minh
-        </button>
-        <button onclick="setCategory('accessories')" data-cat="accessories" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          Phụ kiện
-        </button>
-        <button onclick="setCategory('software')" data-cat="software" class="cat-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
-          Bản quyền AI
-        </button>
       </div>
 
-      <!-- Sort Controls -->
-      <div class="flex items-center gap-2 w-full md:w-auto justify-end">
-        <label for="sortSelect" class="text-xs text-slate-500 font-medium whitespace-nowrap">Sắp xếp:</label>
-        <select id="sortSelect" onchange="handleSortChange(this.value)" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="default">Mặc định (Nổi bật)</option>
-          <option value="price_asc">Giá: Thấp đến Cao</option>
-          <option value="price_desc">Giá: Cao đến Thấp</option>
-          <option value="rating">Đánh giá cao nhất</option>
-        </select>
-      </div>
+      <!-- Price, Wishlist & Sort Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <div id="productsSummaryBar" class="text-xs sm:text-sm font-semibold text-slate-600">
+          Đang tải danh mục sản phẩm...
+        </div>
 
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          <button type="button" id="wishlistFilterBtn" onclick="toggleWishlistFilter()" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-700 transition flex items-center gap-1.5">
+            <span>❤️ Yêu thích</span>
+            <span id="wishlistCountBadge" class="bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded-full text-[10px] font-bold">0</span>
+          </button>
+
+          <select id="priceRangeSelect" onchange="handlePriceRangeChange(this.value)" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="all">Tất cả mức giá</option>
+            <option value="0-1000000">Dưới 1 triệu</option>
+            <option value="1000000-3000000">1 triệu – 3 triệu</option>
+            <option value="3000000-10000000">3 triệu – 10 triệu</option>
+            <option value="10000000-">Trên 10 triệu</option>
+          </select>
+
+          <select id="sortSelect" onchange="handleSortChange(this.value)" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="default">Mặc định (Nổi bật)</option>
+            <option value="trending">🔥 Xem nhiều nhất</option>
+            <option value="price_asc">Giá: Thấp đến Cao</option>
+            <option value="price_desc">Giá: Cao đến Thấp</option>
+            <option value="rating">Đánh giá cao nhất</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <!-- Product Grid -->
     <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
       <!-- Dynamic Products Rendered Here -->
+    </div>
+
+    <!-- Load More Pagination -->
+    <div id="loadMoreContainer" class="hidden text-center pt-8">
+      <button onclick="loadMoreProducts()" id="loadMoreBtn" class="px-6 py-3 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 font-bold text-sm rounded-2xl shadow-sm transition">
+        Xem thêm sản phẩm
+      </button>
     </div>
 
     <!-- Empty State -->
@@ -276,6 +285,7 @@
     <!-- Drawer Footer -->
     <div class="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/70 space-y-3">
       <!-- Voucher Box -->
+      <div id="availableVouchersBar" class="flex flex-wrap gap-1.5"></div>
       <div class="flex gap-2">
         <input 
           type="text" 
@@ -522,9 +532,16 @@
       </form>
     </div>
 
-    <button onclick="toggleAiChat()" class="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm rounded-full shadow-lg shadow-blue-600/30 hover:scale-105 transition">
-      <i data-lucide="message-square-sparkles" class="w-5 h-5"></i>
-      <span class="hidden sm:inline">Tư vấn AI</span>
+    <button onclick="toggleAiChat()" aria-label="Mở Trợ lý Tư vấn AI" class="flex items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm rounded-full shadow-lg shadow-blue-600/35 hover:scale-105 transition">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0">
+        <path d="M12 8V4H8"/>
+        <rect width="16" height="12" x="4" y="8" rx="2"/>
+        <path d="M2 14h2"/>
+        <path d="M20 14h2"/>
+        <path d="M15 13v2"/>
+        <path d="M9 13v2"/>
+      </svg>
+      <span>Tư vấn AI</span>
     </button>
   </div>
 
