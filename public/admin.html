@@ -302,6 +302,12 @@
             Lưu cấu hình cửa hàng
           </button>
         </form>
+
+        <div class="pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1.5">
+          <div class="font-bold text-slate-800">Webhook tự động xác nhận VietQR (SePay / PayOS)</div>
+          <div>URL nhận Webhook: <code class="px-2 py-0.5 bg-slate-100 rounded font-mono text-blue-700">https://www.newai.id.vn/api/webhooks/payment</code></div>
+          <div>Biến môi trường Vercel: <code class="font-mono">SEPAY_WEBHOOK_SECRET</code> (hoặc <code class="font-mono">PAYMENT_WEBHOOK_SECRET</code>) cho SePay, hoặc <code class="font-mono">PAYOS_CHECKSUM_KEY</code> cho PayOS.</div>
+        </div>
       </div>
     </section>
 
@@ -519,6 +525,7 @@
               <div class="font-extrabold text-slate-900">${formatVND(o.totalAmount)}</div>
               <div class="text-[11px] font-bold uppercase text-slate-500">${escapeHtml(o.paymentMethod)}</div>
               ${o.status === 'Chờ thanh toán QR' && o.paymentExpiresAt ? `<div class="text-[10px] text-amber-700 mt-0.5">Hạn: ${escapeHtml(new Date(o.paymentExpiresAt).toLocaleString('vi-VN'))}</div>` : ''}
+              ${o.paidAt ? `<div class="text-[10px] text-green-700 font-semibold mt-0.5">✓ Tiền về (${escapeHtml(o.paymentGateway || 'manual')})${o.paymentRef ? ` • ${escapeHtml(o.paymentRef)}` : ''}</div>` : ''}
             </td>
             <td class="py-3.5 px-4 whitespace-nowrap">
               <select onchange="updateStatus('${escapeHtml(o.id)}', this.value)" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -559,7 +566,15 @@
         body: JSON.stringify({ status: newStatus })
       });
       const data = await res.json();
-      if (res.ok && data.success) await loadAdminOrders();
+      if (res.ok && data.success) {
+        await loadAdminOrders();
+        if (newStatus === 'Đã thanh toán' && data.email) {
+          const msg = data.email.sent
+            ? `Đã chuyển đơn ${orderId} sang "Đã thanh toán" và gửi email xác nhận cho ${(data.email.recipients || []).join(', ')}.`
+            : `Đã chuyển đơn ${orderId} sang "Đã thanh toán" (lưu ý chưa gửi được email: ${data.email.reason || 'kiểm tra SMTP_PASS'}).`;
+          alert(msg);
+        }
+      }
       else alert(data.message || 'Không thể cập nhật trạng thái');
     }
 

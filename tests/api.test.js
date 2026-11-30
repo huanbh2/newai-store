@@ -1,7 +1,10 @@
-const { describe, it, before, after } = require('node:test');
+const { describe, it, before, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const crypto = require('node:crypto');
+const nodemailer = require('nodemailer');
 const app = require('../server');
+const { sendPaymentConfirmedEmail } = require('../lib/mailer');
 
 let server;
 let baseUrl;
@@ -480,6 +483,268 @@ describe('NewAI Store API', () => {
       assert.equal((await setRes.json()).data.shippingFee, 25000);
     } finally {
       delete process.env.ADMIN_PASSWORD;
+    }
+  });
+
+  it('Confirms VietQR orders via SePay & PayOS webhooks and sends paid confirmation emails to buyer and admin', async () => {
+    // 1. Create a VietQR order with a buyer email
+    const createRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'idempotency-key': 'webhook-test-order-1'
+      },
+      body: JSON.stringify({
+        customer: {
+          fullName: 'Le Thi Thanh',
+          phone: '0988777666',
+          email: 'buyer@gmail.com',
+          address: '123 Nguyen Hue, HCM'
+        },
+        items: [{ id: 1, variant: 'Xám Không Gian', quantity: 1 }],
+        paymentMethod: 'vietqr'
+      })
+    });
+    assert.equal(createRes.status, 200);
+    const createdOrder = (await createRes.json()).order;
+    assert.equal(createdOrder.status, 'Chờ thanh toán QR');
+
+    // 2. Fails closed (503) when webhook secret is not configured
+    delete process.env.SEPAY_WEBHOOK_SECRET;
+    delete process.env.PAYMENT_WEBHOOK_SECRET;
+    const unconfRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: createdOrder.id, transferAmount: createdOrder.totalAmount })
+    });
+    assert.equal(unconfRes.status, 503);
+
+    process.env.SEPAY_WEBHOOK_SECRET = 'sepay-test-secret';
+    try {
+      // 3. Reject invalid API key
+      const badAuthRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Apikey wrong-secret'
+        },
+        body: JSON.stringify({
+          transferType: 'in',
+          transferAmount: createdOrder.totalAmount,
+          content: createdOrder.id
+        })
+      });
+      assert.equal(badAuthRes.status, 401);
+
+      // 4. Ignore outgoing transfers & reject underpaid transfers without marking paid
+      const outRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Apikey sepay-test-secret'
+        },
+        body: JSON.stringify({
+          transferType: 'out',
+          transferAmount: createdOrder.totalAmount,
+          content: createdOrder.id
+        })
+      });
+      assert.equal((await outRes.json()).ignored, true);
+
+      const underRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Apikey sepay-test-secret'
+        },
+        body: JSON.stringify({
+          transferType: 'in',
+          transferAmount: createdOrder.totalAmount - 10000,
+          content: createdOrder.id
+        })
+      });
+      assert.equal((await underRes.json()).underpaid, true);
+
+      // 5. Confirm payment via SePay (even if bank strips hyphen from NAI-xxxxxx) + capture emails
+      const sentMails = [];
+      process.env.SMTP_PASS = 'mock-smtp-pass';
+      const origCreateTransport = nodemailer.createTransport;
+      const transportMock = mock.method(nodemailer, 'createTransport', () => ({
+        async sendMail(mail) {
+          sentMails.push(mail);
+          return { messageId: `mock-${sentMails.length}` };
+        }
+      }));
+
+      try {
+        const compactMemo = `MBVCB.9988.${createdOrder.id.replace('-', '')}.CHUYEN KHOAN`;
+        const okRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Apikey sepay-test-secret'
+          },
+          body: JSON.stringify({
+            id: 778899,
+            transferType: 'in',
+            transferAmount: createdOrder.totalAmount,
+            content: compactMemo,
+            referenceCode: 'FT26334001'
+          })
+        });
+        assert.equal(okRes.status, 200);
+        const okBody = await okRes.json();
+        assert.equal(okBody.confirmed, true);
+        assert.equal(okBody.data.status, 'Đã thanh toán');
+        assert.equal(okBody.data.paymentRef, 'FT26334001');
+        assert.equal(okBody.data.paymentGateway, 'sepay');
+        assert.equal(okBody.email.sent, true);
+        assert.equal(sentMails.length, 2);
+        assert.ok(sentMails.some(m => m.to === 'buyer@gmail.com' && m.subject.includes('Thanh toán thành công')));
+        assert.ok(sentMails.some(m => m.to === 'huanbh2@newai.id.vn' && m.subject.includes('[Đã thanh toán')));
+
+        // Cached GET /api/orders/:id reflects paid status immediately
+        const trackRes = await fetch(`${baseUrl}/api/orders/${createdOrder.id}`);
+        const trackBody = await trackRes.json();
+        assert.equal(trackBody.data.status, 'Đã thanh toán');
+        assert.equal(trackBody.data.paymentRef, 'FT26334001');
+
+        // Idempotent duplicate webhook must not double-send emails
+        const dupRes = await fetch(`${baseUrl}/api/webhooks/payment`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Apikey sepay-test-secret'
+          },
+          body: JSON.stringify({
+            transferType: 'in',
+            transferAmount: createdOrder.totalAmount,
+            content: createdOrder.id,
+            referenceCode: 'FT26334001'
+          })
+        });
+        const dupBody = await dupRes.json();
+        assert.equal(dupBody.alreadyPaid, true);
+        assert.equal(sentMails.length, 2);
+
+        // 6. PayOS HMAC-SHA256 webhook verification + manual admin confirmation email
+        const order2Res = await fetch(`${baseUrl}/api/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'idempotency-key': 'webhook-test-order-2'
+          },
+          body: JSON.stringify({
+            customer: {
+              fullName: 'Pham Minh Duc',
+              phone: '0977666555',
+              email: 'duc@gmail.com',
+              address: 'Ha Noi'
+            },
+            items: [{ id: 1, variant: 'Trắng Sứ', quantity: 1 }],
+            paymentMethod: 'vietqr'
+          })
+        });
+        const order2 = (await order2Res.json()).order;
+        assert.equal(sentMails.length, 4); // +2 order creation emails (admin + buyer)
+
+        process.env.PAYOS_CHECKSUM_KEY = 'payos-secret-key';
+        const payosData = {
+          amount: order2.totalAmount,
+          description: `Thanh toan ${order2.id}`,
+          orderCode: 123456,
+          reference: 'PAYOS-REF-99'
+        };
+        const signStr = Object.keys(payosData)
+          .sort()
+          .map(k => `${k}=${payosData[k]}`)
+          .join('&');
+        const validSig = crypto.createHmac('sha256', 'payos-secret-key').update(signStr).digest('hex');
+
+        const badPayos = await fetch(`${baseUrl}/api/webhooks/payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: '00', data: payosData, signature: '0'.repeat(64) })
+        });
+        assert.equal(badPayos.status, 401);
+
+        const okPayos = await fetch(`${baseUrl}/api/webhooks/payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: '00', data: payosData, signature: validSig })
+        });
+        const okPayosBody = await okPayos.json();
+        assert.equal(okPayosBody.confirmed, true);
+        assert.equal(okPayosBody.data.paymentGateway, 'payos');
+        assert.equal(sentMails.length, 6); // +2 payment confirmation emails (admin + buyer)
+
+        // 7. Manual admin status change to "Đã thanh toán" also sends confirmation emails
+        process.env.ADMIN_PASSWORD = 'admin-mail-check';
+        try {
+          const order3Res = await fetch(`${baseUrl}/api/orders`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'idempotency-key': 'webhook-test-order-3'
+            },
+            body: JSON.stringify({
+              customer: {
+                fullName: 'Nguyen Thu Ha',
+                phone: '0966555444',
+                email: 'thuha@gmail.com',
+                address: 'Da Nang'
+              },
+              items: [{ id: 1, variant: 'Xám Không Gian', quantity: 1 }],
+              paymentMethod: 'cod'
+            })
+          });
+          const order3 = (await order3Res.json()).order;
+          assert.equal(sentMails.length, 8);
+
+          const { token } = await (
+            await fetch(`${baseUrl}/api/admin/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: 'admin-mail-check' })
+            })
+          ).json();
+
+          const manualPayRes = await fetch(`${baseUrl}/api/admin/orders/${order3.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ status: 'Đã thanh toán' })
+          });
+          const manualPayBody = await manualPayRes.json();
+          assert.equal(manualPayRes.status, 200);
+          assert.equal(manualPayBody.data.status, 'Đã thanh toán');
+          assert.equal(manualPayBody.email.sent, true);
+          assert.equal(sentMails.length, 10);
+          assert.ok(sentMails.slice(-2).some(m => m.to === 'thuha@gmail.com' && m.subject.includes('Thanh toán thành công')));
+          assert.ok(sentMails.slice(-2).some(m => m.to === 'huanbh2@newai.id.vn' && m.subject.includes('[Đã thanh toán')));
+        } finally {
+          delete process.env.ADMIN_PASSWORD;
+        }
+
+        // Also test sendPaymentConfirmedEmail directly
+        const directRes = await sendPaymentConfirmedEmail({
+          ...order2,
+          paymentGateway: 'manual',
+          paidAmount: order2.totalAmount,
+          paidAt: new Date().toISOString()
+        });
+        assert.equal(directRes.sent, true);
+        assert.equal(sentMails.length, 12);
+      } finally {
+        transportMock.mock.restore();
+        assert.equal(nodemailer.createTransport, origCreateTransport);
+        delete process.env.SMTP_PASS;
+        delete process.env.PAYOS_CHECKSUM_KEY;
+      }
+    } finally {
+      delete process.env.SEPAY_WEBHOOK_SECRET;
     }
   });
 });

@@ -29,9 +29,11 @@ const {
   getOrder,
   listOrders,
   updateOrderStatus,
+  confirmOrderPayment,
   cleanupExpiredAndCancelled,
   getStorageMode
 } = require('./lib/storage');
+const { parsePaymentWebhook } = require('./lib/paymentWebhook');
 const {
   acquireOrderIdempotency,
   storeOrderIdempotencyResult,
@@ -39,7 +41,7 @@ const {
   recordProductView,
   getCacheStats
 } = require('./lib/cache');
-const { isMailConfigured, sendOrderEmails } = require('./lib/mailer');
+const { isMailConfigured, sendOrderEmails, sendPaymentConfirmedEmail } = require('./lib/mailer');
 const { handleAssistantChat } = require('./lib/assistant');
 const {
   isAdminConfigured,
@@ -459,10 +461,84 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     if (result.notFound) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
     }
-    return res.json({ success: true, data: result.order });
+
+    let emailResult = null;
+    if (result.becamePaid) {
+      emailResult = await sendPaymentConfirmedEmail(result.order);
+    }
+
+    return res.json({ success: true, data: result.order, email: emailResult });
   } catch (err) {
     console.error('PATCH /api/admin/orders/:id error:', err.message);
     return res.status(500).json({ success: false, message: 'Lỗi cập nhật trạng thái đơn' });
+  }
+});
+
+// Payment Webhook (SePay / PayOS VietQR Auto-Confirmation)
+app.post('/api/webhooks/payment', async (req, res) => {
+  try {
+    const parsed = parsePaymentWebhook(req);
+    if (!parsed.configured) {
+      return res.status(503).json({ success: false, message: parsed.reason });
+    }
+    if (!parsed.authorized) {
+      return res.status(401).json({ success: false, message: parsed.reason });
+    }
+    if (parsed.ignored) {
+      return res.json({ success: true, ignored: true, message: parsed.reason });
+    }
+
+    const result = await confirmOrderPayment({
+      orderId: parsed.orderId,
+      amount: parsed.amount,
+      gateway: parsed.gateway,
+      referenceCode: parsed.referenceCode
+    });
+
+    if (result.notFound) {
+      return res.json({
+        success: true,
+        matched: false,
+        message: `Không tìm thấy đơn hàng ${parsed.orderId}`
+      });
+    }
+    if (result.rejected) {
+      return res.json({
+        success: true,
+        matched: false,
+        message: result.reason,
+        orderId: parsed.orderId
+      });
+    }
+    if (result.underpaid) {
+      return res.json({
+        success: true,
+        matched: false,
+        underpaid: true,
+        message: `Số tiền chuyển (${parsed.amount}) nhỏ hơn tổng đơn (${result.expected})`,
+        orderId: parsed.orderId
+      });
+    }
+    if (result.alreadyPaid) {
+      return res.json({
+        success: true,
+        alreadyPaid: true,
+        message: `Đơn ${parsed.orderId} đã ở trạng thái thanh toán trước đó`,
+        data: result.order
+      });
+    }
+
+    const emailResult = result.becamePaid ? await sendPaymentConfirmedEmail(result.order) : null;
+    return res.json({
+      success: true,
+      confirmed: true,
+      message: `Đã xác nhận thanh toán tự động cho đơn ${parsed.orderId}`,
+      data: result.order,
+      email: emailResult
+    });
+  } catch (err) {
+    console.error('POST /api/webhooks/payment error:', err.message);
+    return res.status(500).json({ success: false, message: 'Lỗi xử lý webhook thanh toán' });
   }
 });
 

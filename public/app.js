@@ -992,17 +992,126 @@ function removeRecentOrderId(orderId) {
   renderRecentOrders();
 }
 
+let activePaymentPollTimer = null;
+let activePaymentOrderId = null;
+let activePaymentPollAttempts = 0;
+
+function stopPaymentPolling() {
+  if (activePaymentPollTimer) {
+    clearInterval(activePaymentPollTimer);
+    activePaymentPollTimer = null;
+  }
+  activePaymentOrderId = null;
+  activePaymentPollAttempts = 0;
+}
+
+function showPaidSuccessUI(order) {
+  stopPaymentPolling();
+  const titleEl = document.getElementById('successModalTitle');
+  const subtitleEl = document.getElementById('successModalSubtitle');
+  const vietQrSection = document.getElementById('vietQrSection');
+  const paidBanner = document.getElementById('vietQrPaidBanner');
+  const emailStatusEl = document.getElementById('successEmailStatus');
+
+  if (titleEl) titleEl.textContent = 'Thanh toán thành công!';
+  if (subtitleEl) {
+    subtitleEl.innerHTML =
+      'Hệ thống đã ghi nhận chuyển khoản cho đơn hàng của bạn. Đơn hàng đang được chuẩn bị giao!';
+  }
+  if (vietQrSection) vietQrSection.classList.add('hidden');
+  if (paidBanner) {
+    const paidAmt = formatVND(order.paidAmount ?? order.totalAmount);
+    const paidTime = new Date(order.paidAt || Date.now()).toLocaleString('vi-VN');
+    paidBanner.innerHTML = `
+      <div class="font-extrabold text-green-800 text-sm">✓ Đã nhận thanh toán ${escapeHtml(paidAmt)}</div>
+      <div>Trạng thái: <strong>${escapeHtml(order.status)}</strong></div>
+      ${order.paymentRef ? `<div>Mã giao dịch: <strong class="font-mono">${escapeHtml(order.paymentRef)}</strong></div>` : ''}
+      <div>Thời gian: <strong>${escapeHtml(paidTime)}</strong></div>
+    `;
+    paidBanner.classList.remove('hidden');
+  }
+  if (emailStatusEl) {
+    emailStatusEl.textContent =
+      order.customer?.email
+        ? 'Email xác nhận thanh toán thành công đã được gửi tới hộp thư của bạn và chủ cửa hàng.'
+        : 'Chủ cửa hàng đã nhận thông báo thanh toán và sẽ xử lý đơn hàng ngay.';
+  }
+  if (window.lucide) window.lucide.createIcons();
+}
+
+async function checkActiveVietQrPayment(manualTrigger = false) {
+  if (!activePaymentOrderId) return;
+  const orderId = activePaymentOrderId;
+  const btn = document.getElementById('checkPaymentNowBtn');
+  const statusBadge = document.getElementById('vietQrLiveStatus');
+
+  if (manualTrigger && btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>Đang kiểm tra giao dịch...</span>';
+  }
+
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
+    const data = await res.json();
+    if (res.ok && data.success && data.data) {
+      const order = data.data;
+      if (order.status === 'Đã thanh toán' || order.status === 'Hoàn thành') {
+        showPaidSuccessUI(order);
+        return;
+      }
+      if (order.status === 'Đã hủy') {
+        stopPaymentPolling();
+        if (statusBadge) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-700 text-[11px] font-bold';
+          statusBadge.innerHTML = `<span>✕ ${escapeHtml(order.cancelReason || 'Đơn hàng đã bị hủy')}</span>`;
+        }
+        return;
+      }
+      if (manualTrigger && statusBadge) {
+        statusBadge.innerHTML =
+          '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span>Chưa nhận thấy tiền về • Vui lòng đợi vài giây rồi thử lại</span>';
+      }
+    }
+  } catch (err) {
+    // Keep polling silently on transient network glitches
+  } finally {
+    if (manualTrigger && btn && activePaymentOrderId === orderId) {
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Tôi đã chuyển khoản • Kiểm tra ngay</span>';
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+}
+
 // Success Modal
 function openSuccessModal(order, emailInfo) {
+  stopPaymentPolling();
   const modal = document.getElementById('orderSuccessModal');
+  const titleEl = document.getElementById('successModalTitle');
+  const subtitleEl = document.getElementById('successModalSubtitle');
+  const paidBanner = document.getElementById('vietQrPaidBanner');
+  if (titleEl) titleEl.textContent = 'Đặt hàng thành công!';
+  if (subtitleEl) {
+    subtitleEl.innerHTML =
+      'Cảm ơn bạn đã tin tưởng mua sắm tại <strong>NewAI Store</strong>. Mã đơn hàng của bạn là:';
+  }
+  if (paidBanner) paidBanner.classList.add('hidden');
+
   document.getElementById('successOrderId').textContent = order.id;
 
   const vietQrSection = document.getElementById('vietQrSection');
   const vietQrImg = document.getElementById('vietQrImage');
   const vietQrBankInfo = document.getElementById('vietQrBankInfo');
+  const statusBadge = document.getElementById('vietQrLiveStatus');
 
   if (order.paymentMethod === 'vietqr' && order.vietQrUrl) {
     vietQrImg.src = order.vietQrUrl;
+    if (statusBadge) {
+      statusBadge.className =
+        'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold';
+      statusBadge.innerHTML =
+        '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span>Đang chờ chuyển khoản • Tự động kiểm tra...</span>';
+    }
     if (vietQrBankInfo) {
       const accName = escapeHtml(order.vietQrAccountName || 'NEWAI STORE');
       const bank = escapeHtml(order.vietQrBank || 'MB');
@@ -1013,12 +1122,27 @@ function openSuccessModal(order, emailInfo) {
       vietQrBankInfo.innerHTML = `Chủ tài khoản: <strong>${accName}</strong> (${bank}${accNo ? ` • ${accNo}` : ''})${expiryStr}`;
     }
     vietQrSection.classList.remove('hidden');
+
+    if (order.status === 'Chờ thanh toán QR') {
+      activePaymentOrderId = order.id;
+      activePaymentPollAttempts = 0;
+      activePaymentPollTimer = setInterval(() => {
+        activePaymentPollAttempts += 1;
+        if (activePaymentPollAttempts > 60) {
+          stopPaymentPolling();
+          return;
+        }
+        checkActiveVietQrPayment(false);
+      }, 5000);
+    } else if (order.status === 'Đã thanh toán' || order.status === 'Hoàn thành') {
+      showPaidSuccessUI(order);
+    }
   } else {
     vietQrSection.classList.add('hidden');
   }
 
   const emailStatusEl = document.getElementById('successEmailStatus');
-  if (emailStatusEl) {
+  if (emailStatusEl && order.status !== 'Đã thanh toán') {
     if (emailInfo?.sent) {
       emailStatusEl.textContent =
         'Đã gửi email xác nhận đơn hàng thành công! Bạn có thể tra cứu lại bất kỳ lúc nào bằng mã đơn phía trên.';
@@ -1030,9 +1154,11 @@ function openSuccessModal(order, emailInfo) {
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
+  if (window.lucide) window.lucide.createIcons();
 }
 
 function closeSuccessModal() {
+  stopPaymentPolling();
   const modal = document.getElementById('orderSuccessModal');
   modal.classList.add('hidden');
   modal.classList.remove('flex');
@@ -1118,9 +1244,11 @@ async function trackOrderSubmit() {
 
     const expiryNoticeHtml = canPayQr && order.paymentExpiresAt
       ? `<div class="text-[11px] text-amber-700 font-semibold">⏳ Hạn thanh toán đến: ${escapeHtml(new Date(order.paymentExpiresAt).toLocaleString('vi-VN'))}</div>`
-      : order.cancelReason
-        ? `<div class="text-[11px] text-red-600 font-semibold">Lý do hủy: ${escapeHtml(order.cancelReason)}</div>`
-        : '';
+      : order.paidAt
+        ? `<div class="text-[11px] text-green-700 font-semibold">✓ Đã thanh toán lúc ${escapeHtml(new Date(order.paidAt).toLocaleString('vi-VN'))}${order.paymentRef ? ` (Mã GD: ${escapeHtml(order.paymentRef)})` : ''}</div>`
+        : order.cancelReason
+          ? `<div class="text-[11px] text-red-600 font-semibold">Lý do hủy: ${escapeHtml(order.cancelReason)}</div>`
+          : '';
 
     const qrBlockHtml = canPayQr
       ? `
@@ -1134,6 +1262,9 @@ async function trackOrderSubmit() {
             Ngân hàng: <strong>${escapeHtml(order.vietQrBank || 'MB')}</strong>${order.vietQrAccount ? ` • STK: <strong>${escapeHtml(order.vietQrAccount)}</strong>` : ''}<br>
             Chủ TK: <strong>${escapeHtml(order.vietQrAccountName || 'NEWAI STORE')}</strong> • Nội dung: <strong>${escapeHtml(order.id)}</strong>
           </div>
+          <button type="button" onclick="trackOrderSubmit()" class="w-full py-2 bg-slate-100 hover:bg-blue-50 text-blue-700 font-bold rounded-lg text-[11px] transition">
+            Tôi đã chuyển khoản • Kiểm tra lại trạng thái
+          </button>
         </div>
       </div>`
       : '';
