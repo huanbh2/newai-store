@@ -174,7 +174,27 @@ async function fetchProducts() {
 }
 
 function getProductById(id) {
-  return allProducts.find(p => p.id === id) || products.find(p => p.id === id) || null;
+  return allProducts.find(p => p.id === id) || products.find(p => p.id === id) || chatSuggestedCache.get(id) || null;
+}
+
+const chatSuggestedCache = new Map();
+
+function addToCartFromChat(productId) {
+  addToCart(productId);
+}
+
+function buyNowFromChat(productId) {
+  const p = getProductById(productId);
+  if (!p || p.stock <= 0) {
+    showToast('Sản phẩm này tạm hết hàng!', 'warning');
+    return;
+  }
+  addToCart(productId);
+  document.getElementById('aiChatPanel')?.classList.add('hidden');
+  const drawer = document.getElementById('cartDrawer');
+  if (drawer && drawer.classList.contains('translate-x-full')) {
+    toggleCartDrawer();
+  }
 }
 
 function rehydrateCartWithCatalog() {
@@ -1443,20 +1463,41 @@ async function submitAiChat(e) {
       .replace(/\*(.+?)\*/g, '<em>$1</em>')
       .replace(/\n/g, '<br>');
 
-    const suggestedCards = (data.suggestedIds || [])
-      .map(id => getProductById(id))
-      .filter(Boolean)
-      .map(
-        p => `
-        <button type="button" onclick="viewProductDetail(${p.id})" class="w-full flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition">
-          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-10 h-10 rounded-lg object-cover shrink-0">
-          <div class="min-w-0 flex-1">
-            <div class="font-bold text-slate-800 text-xs truncate">${escapeHtml(p.name)}</div>
-            <div class="text-blue-600 font-extrabold text-xs">${formatVND(p.price)}</div>
+    const resolvedSuggested =
+      Array.isArray(data.suggestedProducts) && data.suggestedProducts.length > 0
+        ? data.suggestedProducts
+        : (data.suggestedIds || []).map(id => getProductById(id)).filter(Boolean);
+
+    for (const sp of resolvedSuggested) {
+      if (sp && sp.id) chatSuggestedCache.set(sp.id, sp);
+    }
+
+    const suggestedCards = resolvedSuggested
+      .map(p => {
+        const outOfStock = Number(p.stock) <= 0;
+        return `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <button type="button" onclick="viewProductDetail(${p.id})" class="w-full flex items-center gap-2.5 text-left group">
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-lg object-cover shrink-0 border border-slate-200 bg-white">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-slate-800 group-hover:text-blue-600 text-xs line-clamp-2 transition">${escapeHtml(p.name)}</div>
+              <div class="text-blue-600 font-extrabold text-xs mt-0.5">${formatVND(p.price)}</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="viewProductDetail(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold transition">
+              Chi tiết
+            </button>
+            <button type="button" onclick="addToCartFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 disabled:opacity-50 text-blue-700 text-[11px] font-bold transition">
+              + Giỏ
+            </button>
+            <button type="button" onclick="buyNowFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="flex-1 py-1.5 px-2.5 rounded-lg ${outOfStock ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white'} text-[11px] font-bold transition text-center">
+              ${outOfStock ? 'Hết hàng' : 'Mua ngay'}
+            </button>
           </div>
-        </button>
-      `
-      )
+        </div>
+      `;
+      })
       .join('');
 
     const actionBtnHtml =

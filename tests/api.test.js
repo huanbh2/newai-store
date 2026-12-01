@@ -5,6 +5,8 @@ const crypto = require('node:crypto');
 const nodemailer = require('nodemailer');
 const app = require('../server');
 const { sendPaymentConfirmedEmail } = require('../lib/mailer');
+const { extractProductIdsFromText } = require('../lib/assistant');
+const { defaultProducts } = require('../lib/seedCatalog');
 
 let server;
 let baseUrl;
@@ -146,6 +148,30 @@ describe('NewAI Store API', () => {
     assert.equal(chatOrderBody.mode, 'order-lookup');
     assert.match(chatOrderBody.reply, new RegExp(order.id));
     assert.equal(chatOrderBody.action?.orderId, order.id);
+
+    // Follow-up "không có nút mua à" returns buyable product cards from prior chat context
+    const buyFollowupRes = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'không có nút mua à',
+        history: [
+          { role: 'user', text: 'tư vấn mini pc' },
+          { role: 'model', text: 'Bạn tham khảo các sản phẩm Mini PC AI (ID 76 hoặc 77).' }
+        ]
+      })
+    });
+    assert.equal(buyFollowupRes.status, 200);
+    const buyFollowupBody = await buyFollowupRes.json();
+    assert.deepEqual(buyFollowupBody.suggestedIds, [76, 77]);
+    assert.equal(buyFollowupBody.suggestedProducts.length, 2);
+    assert.equal(buyFollowupBody.suggestedProducts[0].id, 76);
+
+    // ID extraction handles [ID 76], ID 76 hoặc 77, and partial names
+    assert.deepEqual(
+      extractProductIdsFromText('Gợi ý Mini PC AI (ID 76 hoặc 77) và [ID 8] Smart Ring', defaultProducts),
+      [76, 77, 8]
+    );
   });
 
   it('GET /admin serves dashboard and /api/admin enforces ADMIN_PASSWORD and manages orders', async () => {
