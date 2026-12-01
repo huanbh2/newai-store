@@ -432,7 +432,14 @@ describe('NewAI Store API', () => {
     assert.equal(metaBody.categories.length, 7);
     assert.ok(metaBody.vouchers.some(v => v.code === 'NEWAI2026'));
 
-    // Product view increments trending & reviews persist
+    // Seeded products start with 0 fabricated reviews/ratings until real customers review
+    const unreviewedRes = await fetch(`${baseUrl}/api/products/9`);
+    const unreviewedBody = await unreviewedRes.json();
+    assert.equal(unreviewedBody.data.rating, 0);
+    assert.equal(unreviewedBody.data.reviews, 0);
+    assert.deepEqual(unreviewedBody.data.reviewList, []);
+
+    // Product view increments trending & real reviews recompute rating/count accurately
     const revRes = await fetch(`${baseUrl}/api/products/1/reviews`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -440,11 +447,22 @@ describe('NewAI Store API', () => {
     });
     assert.equal(revRes.status, 200);
 
+    const rev2Res = await fetch(`${baseUrl}/api/products/1/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ authorName: 'Lan Anh', rating: 4, comment: 'Đóng gói kỹ, giao nhanh!' })
+    });
+    assert.equal(rev2Res.status, 200);
+
     await fetch(`${baseUrl}/api/products/1`);
     const detailRes = await fetch(`${baseUrl}/api/products/1`);
     const detailBody = await detailRes.json();
     assert.ok(detailBody.data.views >= 2);
+    assert.equal(detailBody.data.reviews, 2);
+    assert.equal(detailBody.data.rating, 4.5);
+    assert.ok(detailBody.data.soldCount >= 1);
     assert.ok(detailBody.data.reviewList.some(r => r.authorName === 'Minh Tuan'));
+    assert.ok(detailBody.data.reviewList.some(r => r.authorName === 'Lan Anh'));
 
     // Admin Vouchers & Settings
     process.env.ADMIN_PASSWORD = 'meta-admin-pass';

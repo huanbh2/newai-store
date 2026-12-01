@@ -324,14 +324,16 @@ function renderProducts() {
             ${escapeHtml(p.name)}
           </h3>
 
-          <!-- Rating -->
-          <div class="flex items-center gap-1 text-[11px] sm:text-xs text-slate-500 mb-2.5">
-            <div class="flex text-amber-400">
-              <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
-            </div>
-            <span class="font-bold text-slate-700">${p.rating}</span>
-            <span class="hidden sm:inline">(${p.reviews} đánh giá)</span>
-            <span class="sm:hidden">(${p.reviews})</span>
+          <!-- Real Rating & Sales (never fabricated) -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 mb-2.5 min-h-[1.25rem]">
+            ${p.reviews > 0 ? `
+              <span class="inline-flex items-center gap-1">
+                <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-current"></i>
+                <span class="font-bold text-slate-700">${p.rating}</span>
+                <span>(${p.reviews})</span>
+              </span>
+            ` : `<span class="text-[11px] text-slate-400">Chưa có đánh giá</span>`}
+            ${p.soldCount > 0 ? `<span class="text-slate-300">•</span><span class="text-[11px] font-semibold text-emerald-700">Đã bán ${p.soldCount}</span>` : ''}
           </div>
 
           <!-- Price & Action -->
@@ -504,9 +506,13 @@ async function viewProductDetail(id) {
             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2">${escapeHtml(p.name)}</h2>
             
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-4">
-              <span class="flex items-center text-amber-500 font-bold">★ ${p.rating}</span>
-              <span>•</span>
-              <span>${p.reviews} đánh giá</span>
+              ${p.reviews > 0
+                ? `<button type="button" onclick="document.getElementById('productReviewsSection')?.scrollIntoView({behavior:'smooth'})" class="inline-flex items-center gap-1 text-amber-600 font-bold hover:underline">
+                    <span>★ ${p.rating}</span>
+                    <span class="text-slate-600 font-semibold">(${p.reviews} đánh giá)</span>
+                   </button>`
+                : `<span class="text-slate-400">Chưa có đánh giá</span>`}
+              ${p.soldCount > 0 ? `<span>•</span><span class="font-semibold text-emerald-700">Đã bán ${p.soldCount}</span>` : ''}
               <span>•</span>
               <span class="${outOfStock ? 'text-red-600 font-bold' : 'text-green-600 font-semibold'}">${outOfStock ? 'Tạm hết hàng' : `Còn ${p.stock} sản phẩm`}</span>
               ${p.views ? `<span>•</span><span class="text-blue-600 font-semibold">👁️ ${p.views} lượt xem</span>` : ''}
@@ -546,8 +552,11 @@ async function viewProductDetail(id) {
         </div>
 
         <!-- Product Reviews Section (PostgreSQL) -->
-        <div class="border-t border-slate-200 pt-5 space-y-4">
-          <h4 class="text-sm font-extrabold text-slate-900">Đánh giá từ khách hàng</h4>
+        <div id="productReviewsSection" class="border-t border-slate-200 pt-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-extrabold text-slate-900">Đánh giá từ khách hàng</h4>
+            ${p.reviews > 0 ? `<span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold">★ ${p.rating}/5 • ${p.reviews} đánh giá</span>` : ''}
+          </div>
           <form onsubmit="submitProductReview(event, ${p.id})" class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
             <input type="text" id="reviewAuthorInput" required placeholder="Tên của bạn" class="sm:col-span-4 px-3 py-2 bg-white border border-slate-200 rounded-xl">
             <select id="reviewRatingSelect" class="sm:col-span-3 px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold text-amber-600">
@@ -581,17 +590,20 @@ async function viewProductDetail(id) {
 
 function renderReviewsListHtml(list) {
   if (!list || list.length === 0) {
-    return `<div class="text-xs text-slate-400 italic">Chưa có bình luận chi tiết nào. Hãy là người đầu tiên nhận xét!</div>`;
+    return `<div class="text-xs text-slate-400 italic">Chưa có đánh giá nào từ khách hàng. Bạn đã trải nghiệm sản phẩm? Hãy là người đầu tiên nhận xét nhé!</div>`;
   }
   return list
     .map(
       r => `
     <div class="p-3 bg-white border border-slate-200 rounded-xl text-xs space-y-1">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <span class="font-bold text-slate-800">${escapeHtml(r.authorName)}</span>
-        <span class="text-amber-500 font-bold">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-amber-500 font-bold">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+          ${r.createdAt ? `<span class="text-[10px] text-slate-400">${escapeHtml(new Date(r.createdAt).toLocaleDateString('vi-VN'))}</span>` : ''}
+        </div>
       </div>
-      <p class="text-slate-600">${escapeHtml(r.comment)}</p>
+      <p class="text-slate-600 leading-relaxed">${escapeHtml(r.comment)}</p>
     </div>
   `
     )

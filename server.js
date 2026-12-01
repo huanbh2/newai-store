@@ -28,6 +28,7 @@ const {
   saveOrder,
   getOrder,
   listOrders,
+  getProductSalesMap,
   updateOrderLifecycle,
   confirmOrderPayment,
   cleanupExpiredAndCancelled,
@@ -113,11 +114,12 @@ app.get('/api/storefront-meta', async (req, res) => {
   }
 });
 
-// Products Catalog (Redis-cached over Neon Postgres)
+// Products Catalog (Redis-cached over Neon Postgres + honest real sales counts)
 app.get('/api/products', async (req, res) => {
   try {
-    const results = await listProducts(req.query);
-    res.json({ success: true, count: results.length, data: results });
+    const [results, salesMap] = await Promise.all([listProducts(req.query), getProductSalesMap()]);
+    const data = results.map(p => ({ ...p, soldCount: Number(salesMap[String(p.id)] || 0) }));
+    res.json({ success: true, count: data.length, data });
   } catch (err) {
     console.error('GET /api/products error:', err.message);
     res.status(500).json({ success: false, message: 'Không thể tải danh sách sản phẩm' });
@@ -130,11 +132,13 @@ app.get('/api/products/:id', async (req, res) => {
     if (!product) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm' });
     }
-    const [views, productReviews] = await Promise.all([
+    const [views, productReviews, salesMap] = await Promise.all([
       recordProductView(product.id),
-      listProductReviews(product.id, 20)
+      listProductReviews(product.id, 50),
+      getProductSalesMap()
     ]);
-    res.json({ success: true, data: { ...product, views, reviewList: productReviews } });
+    const soldCount = Number(salesMap[String(product.id)] || 0);
+    res.json({ success: true, data: { ...product, views, soldCount, reviewList: productReviews } });
   } catch (err) {
     console.error('GET /api/products/:id error:', err.message);
     res.status(500).json({ success: false, message: 'Lỗi tải thông tin sản phẩm' });

@@ -1388,7 +1388,7 @@
           </td>
           <td class="py-3 px-4 whitespace-nowrap text-xs">
             <div class="font-bold text-slate-800">${p.soldCount || 0} đã bán</div>
-            <div class="text-[11px] text-slate-500">${p.views || 0} xem • ★${p.rating || 5}</div>
+            <div class="text-[11px] text-slate-500">${p.views || 0} xem • ${p.reviews > 0 ? `★${p.rating} (${p.reviews})` : 'Chưa có ĐG'}</div>
           </td>
           <td class="py-3 px-4 whitespace-nowrap" onclick="event.stopPropagation()">
             <button type="button" onclick="toggleProductActive(${p.id}, ${p.isActive === false})" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${p.isActive !== false ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}">
