@@ -28,7 +28,7 @@ const {
   saveOrder,
   getOrder,
   listOrders,
-  updateOrderStatus,
+  updateOrderLifecycle,
   confirmOrderPayment,
   cleanupExpiredAndCancelled,
   getStorageMode
@@ -47,7 +47,8 @@ const {
   isAdminConfigured,
   verifyAdminPassword,
   signAdminToken,
-  verifyAdminToken
+  verifyAdminToken,
+  verifyQuickConfirmToken
 } = require('./lib/adminAuth');
 
 const app = express();
@@ -56,6 +57,7 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function getClientIp(req) {
@@ -316,6 +318,8 @@ app.post('/api/orders', async (req, res) => {
       paymentMethod: normalizedMethod,
       note: String(note || '').trim().slice(0, 300),
       status: normalizedMethod === 'vietqr' ? 'Chờ thanh toán QR' : 'Đang xử lý',
+      paymentStatus: 'unpaid',
+      fulfillmentStatus: normalizedMethod === 'cod' ? 'processing' : 'pending',
       stockRestored: false,
       createdAt: new Date(createdAtMs).toISOString(),
       paymentExpiresAt,
@@ -349,6 +353,215 @@ app.post('/api/orders', async (req, res) => {
   } catch (err) {
     console.error('POST /api/orders error:', err.message);
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ khi xử lý đơn hàng' });
+  }
+});
+
+function escHtmlPage(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderQuickConfirmPage({ title, heading, tone = 'blue', bodyHtml, actionHtml = '' }) {
+  const toneColors = {
+    green: '#16a34a',
+    red: '#dc2626',
+    amber: '#d97706',
+    blue: '#2563eb'
+  };
+  const accent = toneColors[tone] || toneColors.blue;
+  return `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escHtmlPage(title)} - NewAI Store</title>
+  <style>
+    body{margin:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;padding:24px;display:flex;min-height:100vh;align-items:center;justify-content:center;box-sizing:border-box}
+    .card{max-width:440px;width:100%;background:#fff;border:1px solid #e2e8f0;border-radius:20px;box-shadow:0 12px 32px rgba(15,23,42,.08);overflow:hidden}
+    .hdr{background:${accent};color:#fff;padding:20px 24px}
+    .hdr h1{margin:0;font-size:19px}
+    .cnt{padding:22px 24px;font-size:14px;line-height:1.6}
+    .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:14px 0}
+    .btn{display:block;width:100%;padding:13px 18px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-size:15px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box}
+    .btn-sec{display:block;width:100%;padding:11px 16px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155;font-size:13px;font-weight:600;text-align:center;text-decoration:none;margin-top:10px;box-sizing:border-box}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="hdr"><h1>${escHtmlPage(heading)}</h1></div>
+    <div class="cnt">${bodyHtml}${actionHtml}</div>
+  </div>
+</body>
+</html>`;
+}
+
+// 1-Click Payment Confirmation Page (from Owner Order Email; GET never mutates state)
+app.get('/api/orders/quick-confirm', async (req, res) => {
+  try {
+    const orderId = String(req.query.id || '').trim().toUpperCase();
+    const token = String(req.query.token || '').trim();
+    if (!orderId || !verifyQuickConfirmToken(orderId, token)) {
+      return res.status(403).send(
+        renderQuickConfirmPage({
+          title: 'Liên kết không hợp lệ',
+          heading: 'Liên kết xác nhận không hợp lệ hoặc đã hết hạn',
+          tone: 'red',
+          bodyHtml: '<p>Vui lòng vào trực tiếp trang Quản trị đơn hàng để kiểm tra và cập nhật đơn.</p>',
+          actionHtml: '<a class="btn-sec" href="/admin">Mở trang Quản trị (/admin)</a>'
+        })
+      );
+    }
+
+    const order = await getOrder(orderId);
+    if (!order) {
+      return res.status(404).send(
+        renderQuickConfirmPage({
+          title: 'Không tìm thấy đơn',
+          heading: `Không tìm thấy đơn ${orderId}`,
+          tone: 'red',
+          bodyHtml: '<p>Đơn hàng có thể đã bị xóa hoặc quá hạn thanh toán 24 giờ.</p>',
+          actionHtml: '<a class="btn-sec" href="/admin">Mở trang Quản trị (/admin)</a>'
+        })
+      );
+    }
+
+    const amountFmt = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(order.totalAmount || 0);
+    if (order.paymentStatus === 'paid') {
+      return res.send(
+        renderQuickConfirmPage({
+          title: `Đã thanh toán ${order.id}`,
+          heading: `Đơn ${order.id} đã được xác nhận thanh toán`,
+          tone: 'green',
+          bodyHtml: `<div class="box"><strong>Khách:</strong> ${escHtmlPage(order.customer?.fullName)} (${escHtmlPage(order.customer?.phone)})<br/><strong>Số tiền:</strong> ${escHtmlPage(amountFmt)}<br/><strong>Giao vận hiện tại:</strong> ${escHtmlPage(order.status)}</div><p>Bạn có thể vào /admin để lên đơn giao hàng cho khách.</p>`,
+          actionHtml: '<a class="btn-sec" href="/admin">Mở /admin lên đơn giao hàng</a>'
+        })
+      );
+    }
+
+    if (order.fulfillmentStatus === 'cancelled') {
+      return res.send(
+        renderQuickConfirmPage({
+          title: `Đơn đã hủy ${order.id}`,
+          heading: `Đơn ${order.id} đã bị hủy`,
+          tone: 'amber',
+          bodyHtml: `<p>Lý do: ${escHtmlPage(order.cancelReason || 'Đã hủy trước đó')}</p>`,
+          actionHtml: '<a class="btn-sec" href="/admin">Mở /admin</a>'
+        })
+      );
+    }
+
+    return res.send(
+      renderQuickConfirmPage({
+        title: `Xác nhận tiền về ${order.id}`,
+        heading: `Xác nhận Đã nhận tiền ${order.id}`,
+        tone: 'blue',
+        bodyHtml: `
+          <p>Kiểm tra app ngân hàng đã nhận đủ số tiền dưới đây chưa trước khi bấm xác nhận:</p>
+          <div class="box">
+            <strong>Mã đơn:</strong> ${escHtmlPage(order.id)}<br/>
+            <strong>Khách hàng:</strong> ${escHtmlPage(order.customer?.fullName)} (${escHtmlPage(order.customer?.phone)})<br/>
+            <strong>Email khách:</strong> ${escHtmlPage(order.customer?.email || 'Không nhập')}<br/>
+            <strong>Số tiền cần khớp:</strong> <strong style="color:#16a34a;font-size:16px;">${escHtmlPage(amountFmt)}</strong>
+          </div>`,
+        actionHtml: `
+          <form method="POST" action="/api/orders/quick-confirm">
+            <input type="hidden" name="id" value="${escHtmlPage(order.id)}" />
+            <input type="hidden" name="token" value="${escHtmlPage(token)}" />
+            <button type="submit" class="btn">✓ Xác nhận Đã thanh toán</button>
+          </form>
+          <a class="btn-sec" href="/admin">Mở /admin quản lý chi tiết</a>`
+      })
+    );
+  } catch (err) {
+    console.error('GET /api/orders/quick-confirm error:', err.message);
+    return res.status(500).send('Lỗi máy chủ');
+  }
+});
+
+app.post('/api/orders/quick-confirm', async (req, res) => {
+  try {
+    const orderId = String(req.body?.id || req.query?.id || '').trim().toUpperCase();
+    const token = String(req.body?.token || req.query?.token || '').trim();
+    if (!orderId || !verifyQuickConfirmToken(orderId, token)) {
+      return res.status(403).send(
+        renderQuickConfirmPage({
+          title: 'Xác thực thất bại',
+          heading: 'Liên kết không hợp lệ hoặc đã hết hạn',
+          tone: 'red',
+          bodyHtml: '<p>Vui lòng xác nhận trực tiếp trên trang /admin.</p>',
+          actionHtml: '<a class="btn-sec" href="/admin">Mở /admin</a>'
+        })
+      );
+    }
+
+    const existing = await getOrder(orderId);
+    if (!existing) {
+      return res.status(404).send(
+        renderQuickConfirmPage({
+          title: 'Không tìm thấy đơn',
+          heading: `Không tìm thấy đơn ${orderId}`,
+          tone: 'red',
+          bodyHtml: '<p>Đơn hàng không tồn tại hoặc đã bị dọn dẹp.</p>',
+          actionHtml: '<a class="btn-sec" href="/admin">Mở /admin</a>'
+        })
+      );
+    }
+
+    const result = await confirmOrderPayment({
+      orderId,
+      amount: existing.totalAmount,
+      gateway: 'quick-confirm',
+      referenceCode: 'Email 1-Click',
+      actor: 'owner'
+    });
+
+    if (result.rejected) {
+      return res.status(400).send(
+        renderQuickConfirmPage({
+          title: 'Không thể xác nhận',
+          heading: `Đơn ${orderId} đã hủy trước đó`,
+          tone: 'amber',
+          bodyHtml: `<p>${escHtmlPage(result.reason || '')}</p>`,
+          actionHtml: '<a class="btn-sec" href="/admin">Mở /admin</a>'
+        })
+      );
+    }
+
+    let emailNote = 'Khách không nhập email nên không gửi email thông báo; không gửi thêm mail cho cửa hàng.';
+    if (result.becamePaid) {
+      const emailRes = await sendPaymentConfirmedEmail(result.order, { notifyAdmin: false });
+      if (emailRes?.recipients?.length > 0) {
+        emailNote = `Đã gửi email "Thanh toán thành công" cho người mua (${escHtmlPage(emailRes.recipients.join(', '))}). Không gửi thêm email trùng cho cửa hàng.`;
+      }
+    } else if (result.alreadyPaid) {
+      emailNote = 'Đơn hàng này đã được xác nhận thanh toán trước đó.';
+    }
+
+    const amountFmt = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
+      result.order?.totalAmount || existing.totalAmount || 0
+    );
+    return res.send(
+      renderQuickConfirmPage({
+        title: `Đã thanh toán ${orderId}`,
+        heading: `✓ Đã xác nhận thanh toán ${orderId}`,
+        tone: 'green',
+        bodyHtml: `
+          <div class="box">
+            <strong>Số tiền:</strong> ${escHtmlPage(amountFmt)}<br/>
+            <strong>Trạng thái hiện tại:</strong> Đã thanh toán (Chờ đóng gói / giao hàng)
+          </div>
+          <p>${emailNote}</p>
+          <p>Màn hình QR của khách (nếu đang mở) cũng sẽ tự động chuyển sang trạng thái <strong>Thanh toán thành công</strong>.</p>`,
+        actionHtml: '<a class="btn-sec" href="/admin">Mở /admin để cập nhật giao hàng</a>'
+      })
+    );
+  } catch (err) {
+    console.error('POST /api/orders/quick-confirm error:', err.message);
+    return res.status(500).send('Lỗi máy chủ');
   }
 });
 
@@ -431,11 +644,19 @@ app.get('/api/admin/orders', requireAdmin, async (req, res) => {
     const stats = {
       totalOrders: orders.length,
       totalRevenue: orders
-        .filter(o => o.status !== 'Đã hủy')
+        .filter(o => o.fulfillmentStatus !== 'cancelled' && o.status !== 'Đã hủy')
         .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
-      pendingQr: orders.filter(o => o.status === 'Chờ thanh toán QR').length,
-      processing: orders.filter(o => o.status === 'Đang xử lý' || o.status === 'Đang giao hàng').length,
-      completed: orders.filter(o => o.status === 'Hoàn thành' || o.status === 'Đã thanh toán').length
+      pendingQr: orders.filter(
+        o => o.paymentMethod === 'vietqr' && o.paymentStatus === 'unpaid' && o.fulfillmentStatus !== 'cancelled'
+      ).length,
+      needShipping: orders.filter(
+        o =>
+          o.fulfillmentStatus !== 'cancelled' &&
+          (o.paymentStatus === 'paid' || o.paymentMethod === 'cod') &&
+          (o.fulfillmentStatus === 'pending' || o.fulfillmentStatus === 'processing')
+      ).length,
+      shipping: orders.filter(o => o.fulfillmentStatus === 'shipping' || o.fulfillmentStatus === 'delivered').length,
+      completed: orders.filter(o => o.fulfillmentStatus === 'closed' || o.status === 'Hoàn thành').length
     };
     return res.json({
       success: true,
@@ -453,8 +674,10 @@ app.get('/api/admin/orders', requireAdmin, async (req, res) => {
 
 app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
   try {
-    const { status } = req.body || {};
-    const result = await updateOrderStatus(req.params.id, status);
+    const result = await updateOrderLifecycle(req.params.id, {
+      ...(req.body || {}),
+      actor: 'admin'
+    });
     if (result.error) {
       return res.status(400).json({ success: false, message: result.error });
     }
@@ -463,8 +686,9 @@ app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     }
 
     let emailResult = null;
-    if (result.becamePaid) {
-      emailResult = await sendPaymentConfirmedEmail(result.order);
+    // Only send payment confirmation email to buyer when shop confirms manually (never extra email to shop)
+    if (result.becamePaid && result.order.fulfillmentStatus !== 'closed') {
+      emailResult = await sendPaymentConfirmedEmail(result.order, { notifyAdmin: false });
     }
 
     return res.json({ success: true, data: result.order, email: emailResult });
@@ -528,7 +752,7 @@ app.post('/api/webhooks/payment', async (req, res) => {
       });
     }
 
-    const emailResult = result.becamePaid ? await sendPaymentConfirmedEmail(result.order) : null;
+    const emailResult = result.becamePaid ? await sendPaymentConfirmedEmail(result.order, { notifyAdmin: true }) : null;
     return res.json({
       success: true,
       confirmed: true,

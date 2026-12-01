@@ -104,50 +104,47 @@
     </div>
 
     <!-- TAB 1: ORDERS -->
-    <section id="ordersTabContent" class="space-y-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+    <section id="ordersTabContent" class="space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500 font-semibold">Tổng đơn hàng</div>
           <div id="statTotalOrders" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-xs text-slate-500 font-semibold">Doanh thu (trừ đơn hủy)</div>
-          <div id="statRevenue" class="text-2xl font-extrabold text-blue-600 mt-1">0đ</div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Doanh thu (trừ hủy)</div>
+          <div id="statRevenue" class="text-xl sm:text-2xl font-extrabold text-blue-600 mt-1">0đ</div>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-xs text-slate-500 font-semibold">Chờ thanh toán QR</div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Chờ TT QR</div>
           <div id="statPendingQr" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-xs text-slate-500 font-semibold">Đã thanh toán / Hoàn thành</div>
-          <div id="statCompleted" class="text-2xl font-extrabold text-green-600 mt-1">0</div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Cần đóng gói & giao</div>
+          <div id="statNeedShipping" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div>
+        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm col-span-2 lg:col-span-1">
+          <div class="text-xs text-slate-500 font-semibold">Hoàn thành (Đã đóng)</div>
+          <div id="statCompleted" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
         </div>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div class="flex flex-1 gap-2">
-            <input type="text" id="adminSearchInput" oninput="renderOrdersTable()" placeholder="Tìm mã đơn, tên khách, SĐT..." class="flex-1 max-w-sm text-xs sm:text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <select id="adminStatusFilter" onchange="renderOrdersTable()" class="text-xs sm:text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium">
-              <option value="all">Tất cả trạng thái</option>
-              <option value="Chờ thanh toán QR">Chờ thanh toán QR</option>
-              <option value="Đã thanh toán">Đã thanh toán</option>
-              <option value="Đang xử lý">Đang xử lý</option>
-              <option value="Đang giao hàng">Đang giao hàng</option>
-              <option value="Hoàn thành">Hoàn thành</option>
-              <option value="Đã hủy">Đã hủy</option>
-            </select>
+        <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <input type="text" id="adminSearchInput" oninput="renderOrdersTable()" placeholder="Tìm mã đơn, tên khách, SĐT, mã vận đơn..." class="flex-1 max-w-md text-xs sm:text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="runAdminCleanup()" class="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Dọn đơn hủy</span>
+              </button>
+              <button onclick="loadAdminOrders()" class="px-4 py-2 bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Làm mới</span>
+              </button>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="runAdminCleanup()" class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-              <span>Dọn đơn hủy & giải phóng data</span>
-            </button>
-            <button onclick="loadAdminOrders()" class="px-4 py-2 bg-slate-900 hover:bg-blue-600 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              <span>Làm mới</span>
-            </button>
-          </div>
+
+          <div id="orderStagePills" class="flex flex-wrap gap-2 text-xs"></div>
         </div>
 
         <div class="overflow-x-auto">
@@ -158,7 +155,8 @@
                 <th class="py-3 px-4">Khách hàng</th>
                 <th class="py-3 px-4">Sản phẩm</th>
                 <th class="py-3 px-4">Thanh toán</th>
-                <th class="py-3 px-4">Trạng thái</th>
+                <th class="py-3 px-4">Giao vận & Đóng đơn</th>
+                <th class="py-3 px-4 text-right">Quản lý</th>
               </tr>
             </thead>
             <tbody id="ordersTableBody" class="divide-y divide-slate-100"></tbody>
@@ -169,6 +167,27 @@
         </div>
       </div>
     </section>
+
+    <!-- PER-ORDER MANAGEMENT MODAL -->
+    <div id="orderDetailModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeOrderModal()">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
+        <div class="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-5 py-4 flex items-center justify-between gap-3 z-10">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="odModalId" class="font-mono font-extrabold text-lg text-blue-600">NAI-XXXXXX</span>
+              <span id="odModalPayBadge"></span>
+              <span id="odModalShipBadge"></span>
+            </div>
+            <div id="odModalDate" class="text-[11px] text-slate-400 mt-0.5"></div>
+          </div>
+          <button type="button" onclick="closeOrderModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div id="odModalBody" class="p-5 space-y-5 text-xs sm:text-sm"></div>
+      </div>
+    </div>
 
     <!-- TAB 2: PRODUCTS & STOCK -->
     <section id="productsTabContent" class="hidden space-y-6">
@@ -316,16 +335,10 @@
   <script>
     let adminToken = sessionStorage.getItem('newai_admin_token') || '';
     let allOrders = [];
+    let activeOrderStage = 'all';
+    let activeModalOrderId = null;
     let allAdminProducts = [];
     let allVouchers = [];
-    let allowedStatuses = [
-      'Chờ thanh toán QR',
-      'Đang xử lý',
-      'Đã thanh toán',
-      'Đang giao hàng',
-      'Hoàn thành',
-      'Đã hủy'
-    ];
 
     function formatVND(n) {
       return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n || 0);
@@ -453,31 +466,117 @@
         if (!data.success) return;
 
         allOrders = data.data || [];
-        if (Array.isArray(data.allowedStatuses)) allowedStatuses = data.allowedStatuses;
 
         document.getElementById('statTotalOrders').textContent = data.stats.totalOrders;
         document.getElementById('statRevenue').textContent = formatVND(data.stats.totalRevenue);
         document.getElementById('statPendingQr').textContent = data.stats.pendingQr;
+        document.getElementById('statNeedShipping').textContent = data.stats.needShipping ?? 0;
         document.getElementById('statCompleted').textContent = data.stats.completed;
 
         updateSystemStatusBar(data.storageMode, data.cacheStats);
+        renderOrderStagePills();
         renderOrdersTable();
+        if (activeModalOrderId) {
+          const fresh = allOrders.find(x => x.id === activeModalOrderId);
+          if (fresh) renderOrderModal(fresh);
+        }
         if (window.lucide) lucide.createIcons();
       } catch (err) {
         console.error(err);
       }
     }
 
+    function getOrderPaymentBadge(o) {
+      if (o.paymentStatus === 'paid') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-green-100 text-green-700">✓ Đã thanh toán</span>';
+      }
+      if (o.fulfillmentStatus === 'cancelled') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">Đã hủy</span>';
+      }
+      if (o.paymentMethod === 'vietqr') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">⏳ Chờ TT QR</span>';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">Thu hộ COD</span>';
+    }
+
+    function getOrderFulfillmentBadge(o) {
+      const map = {
+        pending: { label: 'Chờ thanh toán', cls: 'bg-slate-100 text-slate-600' },
+        processing: { label: 'Chờ đóng gói / giao', cls: 'bg-indigo-100 text-indigo-700' },
+        shipping: { label: '🚚 Đang giao hàng', cls: 'bg-blue-100 text-blue-700' },
+        delivered: { label: '📬 Đã giao hàng', cls: 'bg-teal-100 text-teal-700' },
+        closed: { label: '✅ Hoàn thành (Closed)', cls: 'bg-emerald-100 text-emerald-700' },
+        cancelled: { label: '✕ Đã hủy', cls: 'bg-red-100 text-red-700' }
+      };
+      const cfg = map[o.fulfillmentStatus] || { label: o.status || 'Chờ xử lý', cls: 'bg-slate-100 text-slate-700' };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${cfg.cls}">${escapeHtml(cfg.label)}</span>`;
+    }
+
+    function matchOrderStage(o, stage) {
+      if (stage === 'all') return true;
+      if (stage === 'pending_qr') {
+        return o.paymentMethod === 'vietqr' && o.paymentStatus === 'unpaid' && o.fulfillmentStatus !== 'cancelled';
+      }
+      if (stage === 'paid_to_ship') {
+        return o.paymentStatus === 'paid' && (o.fulfillmentStatus === 'pending' || o.fulfillmentStatus === 'processing');
+      }
+      if (stage === 'cod_pending') {
+        return o.paymentMethod === 'cod' && o.paymentStatus === 'unpaid' && (o.fulfillmentStatus === 'pending' || o.fulfillmentStatus === 'processing');
+      }
+      if (stage === 'shipping') {
+        return o.fulfillmentStatus === 'shipping' || o.fulfillmentStatus === 'delivered';
+      }
+      if (stage === 'closed') {
+        return o.fulfillmentStatus === 'closed';
+      }
+      if (stage === 'cancelled') {
+        return o.fulfillmentStatus === 'cancelled';
+      }
+      return true;
+    }
+
+    function setOrderStageFilter(stage) {
+      activeOrderStage = stage;
+      renderOrderStagePills();
+      renderOrdersTable();
+    }
+
+    function renderOrderStagePills() {
+      const container = document.getElementById('orderStagePills');
+      if (!container) return;
+      const stages = [
+        { key: 'all', label: 'Tất cả' },
+        { key: 'pending_qr', label: 'Chờ TT QR' },
+        { key: 'paid_to_ship', label: 'Đã TT • Chờ giao' },
+        { key: 'cod_pending', label: 'COD • Chờ giao' },
+        { key: 'shipping', label: 'Đang giao hàng' },
+        { key: 'closed', label: 'Hoàn thành (Đã đóng)' },
+        { key: 'cancelled', label: 'Đã hủy' }
+      ];
+      container.innerHTML = stages
+        .map(s => {
+          const count = allOrders.filter(o => matchOrderStage(o, s.key)).length;
+          const active = activeOrderStage === s.key;
+          const cls = active
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
+          return `<button type="button" onclick="setOrderStageFilter('${s.key}')" class="px-3 py-1.5 rounded-full border font-bold transition flex items-center gap-1.5 ${cls}">
+            <span>${escapeHtml(s.label)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${count}</span>
+          </button>`;
+        })
+        .join('');
+    }
+
     function renderOrdersTable() {
       const q = document.getElementById('adminSearchInput').value.trim().toLowerCase();
-      const statusFilter = document.getElementById('adminStatusFilter').value;
       const tbody = document.getElementById('ordersTableBody');
       const empty = document.getElementById('emptyOrdersNotice');
 
       const filtered = allOrders.filter(o => {
-        if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+        if (!matchOrderStage(o, activeOrderStage)) return false;
         if (q) {
-          const hay = `${o.id} ${o.customer?.fullName || ''} ${o.customer?.phone || ''} ${o.customer?.email || ''}`.toLowerCase();
+          const hay = `${o.id} ${o.customer?.fullName || ''} ${o.customer?.phone || ''} ${o.customer?.email || ''} ${o.trackingCode || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -500,43 +599,230 @@
             )
             .join('');
 
-          const optionsHtml = allowedStatuses
-            .map(st => `<option value="${escapeHtml(st)}" ${o.status === st ? 'selected' : ''}>${escapeHtml(st)}</option>`)
-            .join('');
-
           return `
-          <tr class="hover:bg-slate-50/70 align-top">
+          <tr onclick="openOrderModal('${escapeHtml(o.id)}')" class="hover:bg-blue-50/40 cursor-pointer align-top transition">
             <td class="py-3.5 px-4 whitespace-nowrap">
               <div class="font-mono font-extrabold text-blue-600">${escapeHtml(o.id)}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(dt)}</div>
             </td>
-            <td class="py-3.5 px-4 min-w-[200px]">
+            <td class="py-3.5 px-4 min-w-[190px]">
               <div class="font-bold text-slate-900">${escapeHtml(o.customer?.fullName)}</div>
               <div class="text-xs text-slate-600">📞 ${escapeHtml(o.customer?.phone)}</div>
               ${o.customer?.email ? `<div class="text-xs text-slate-500">✉️ ${escapeHtml(o.customer.email)}</div>` : ''}
-              <div class="text-xs text-slate-500 mt-0.5">📍 ${escapeHtml(o.customer?.address)}</div>
-              ${o.note ? `<div class="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded mt-1 inline-block">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
+              <div class="text-xs text-slate-500 mt-0.5 line-clamp-2">📍 ${escapeHtml(o.customer?.address)}</div>
             </td>
-            <td class="py-3.5 px-4 min-w-[200px] text-xs text-slate-700 space-y-0.5">
+            <td class="py-3.5 px-4 min-w-[190px] text-xs text-slate-700 space-y-0.5">
               ${itemsHtml}
               ${o.voucherCode ? `<div class="text-[11px] text-green-600 font-semibold pt-1">Mã: ${escapeHtml(o.voucherCode)} (-${formatVND(o.discount)})</div>` : ''}
             </td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
+            <td class="py-3.5 px-4 whitespace-nowrap space-y-1">
               <div class="font-extrabold text-slate-900">${formatVND(o.totalAmount)}</div>
-              <div class="text-[11px] font-bold uppercase text-slate-500">${escapeHtml(o.paymentMethod)}</div>
-              ${o.status === 'Chờ thanh toán QR' && o.paymentExpiresAt ? `<div class="text-[10px] text-amber-700 mt-0.5">Hạn: ${escapeHtml(new Date(o.paymentExpiresAt).toLocaleString('vi-VN'))}</div>` : ''}
-              ${o.paidAt ? `<div class="text-[10px] text-green-700 font-semibold mt-0.5">✓ Tiền về (${escapeHtml(o.paymentGateway || 'manual')})${o.paymentRef ? ` • ${escapeHtml(o.paymentRef)}` : ''}</div>` : ''}
+              <div>${getOrderPaymentBadge(o)}</div>
+              <div class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(o.paymentMethod)}${o.paymentRef ? ` • ${escapeHtml(o.paymentRef)}` : ''}</div>
             </td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <select onchange="updateStatus('${escapeHtml(o.id)}', this.value)" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                ${optionsHtml}
-              </select>
-              ${o.cancelReason ? `<div class="text-[10px] text-red-600 mt-1">${escapeHtml(o.cancelReason)}</div>` : ''}
+            <td class="py-3.5 px-4 whitespace-nowrap space-y-1">
+              <div>${getOrderFulfillmentBadge(o)}</div>
+              ${o.trackingCode ? `<div class="text-[11px] text-blue-700 font-mono font-semibold">${escapeHtml(o.shippingCarrier ? `${o.shippingCarrier}: ` : '')}${escapeHtml(o.trackingCode)}</div>` : ''}
+              ${o.cancelReason ? `<div class="text-[10px] text-red-600">${escapeHtml(o.cancelReason)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-right">
+              <button type="button" onclick="event.stopPropagation(); openOrderModal('${escapeHtml(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold transition">
+                Quản lý →
+              </button>
             </td>
           </tr>
         `;
         })
         .join('');
+    }
+
+    function openOrderModal(orderId) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+      activeModalOrderId = orderId;
+      renderOrderModal(order);
+      const modal = document.getElementById('orderDetailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeOrderModal() {
+      activeModalOrderId = null;
+      const modal = document.getElementById('orderDetailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderOrderModal(o) {
+      document.getElementById('odModalId').textContent = o.id;
+      document.getElementById('odModalPayBadge').innerHTML = getOrderPaymentBadge(o);
+      document.getElementById('odModalShipBadge').innerHTML = getOrderFulfillmentBadge(o);
+      document.getElementById('odModalDate').textContent =
+        `Đặt lúc ${new Date(o.createdAt).toLocaleString('vi-VN')} • Phương thức: ${(o.paymentMethod || '').toUpperCase()}`;
+
+      const itemsRows = (o.items || [])
+        .map(
+          i => `
+          <div class="flex justify-between py-1.5 border-b border-slate-100">
+            <div>
+              <span class="font-semibold text-slate-800">${escapeHtml(i.name)}</span>
+              ${i.variant ? `<span class="text-slate-400 text-[11px]"> (${escapeHtml(i.variant)})</span>` : ''}
+              <span class="text-slate-500"> × ${i.quantity}</span>
+            </div>
+            <div class="font-bold text-slate-800">${formatVND(i.price * i.quantity)}</div>
+          </div>`
+        )
+        .join('');
+
+      const isClosed = o.fulfillmentStatus === 'closed';
+      const isCancelled = o.fulfillmentStatus === 'cancelled';
+
+      const paymentActionHtml =
+        o.paymentStatus === 'unpaid' && !isCancelled
+          ? `
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
+            <div class="font-bold text-amber-900">1. Xác nhận thanh toán</div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="odPaymentRefInput" placeholder="Mã giao dịch ngân hàng (tùy chọn)" class="flex-1 px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs">
+              <button type="button" onclick="performOrderAction('${escapeHtml(o.id)}', 'confirm_payment')" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-xs transition whitespace-nowrap">
+                ✓ Xác nhận Đã thanh toán
+              </button>
+            </div>
+            <div class="text-[11px] text-amber-800">Khi xác nhận, hệ thống gửi email thanh toán thành công cho người mua (nếu có email), không gửi thêm email cho shop.</div>
+          </div>`
+          : '';
+
+      const shippingActionHtml =
+        !isClosed && !isCancelled
+          ? `
+          <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+            <div class="font-bold text-blue-900">2. Đóng gói & Giao hàng</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="odCarrierInput" class="px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs font-semibold">
+                <option value="GHN" ${o.shippingCarrier === 'GHN' ? 'selected' : ''}>GHN (Giao Hàng Nhanh)</option>
+                <option value="GHTK" ${o.shippingCarrier === 'GHTK' ? 'selected' : ''}>GHTK</option>
+                <option value="Viettel Post" ${o.shippingCarrier === 'Viettel Post' ? 'selected' : ''}>Viettel Post</option>
+                <option value="J&T Express" ${o.shippingCarrier === 'J&T Express' ? 'selected' : ''}>J&T Express</option>
+                <option value="SPX" ${o.shippingCarrier === 'SPX' ? 'selected' : ''}>SPX Express</option>
+                <option value="Tự giao nội thành" ${o.shippingCarrier === 'Tự giao nội thành' ? 'selected' : ''}>Tự giao nội thành</option>
+              </select>
+              <input type="text" id="odTrackingInput" value="${escapeHtml(o.trackingCode || '')}" placeholder="Mã vận đơn (nếu có)" class="px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs font-mono">
+              <button type="button" onclick="performOrderAction('${escapeHtml(o.id)}', 'mark_shipping')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition whitespace-nowrap">
+                🚚 ${o.fulfillmentStatus === 'shipping' ? 'Cập nhật vận đơn' : 'Giao hàng ngay'}
+              </button>
+            </div>
+          </div>`
+          : '';
+
+      const closeActionHtml =
+        !isClosed && !isCancelled
+          ? `
+          <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs text-emerald-900">
+              <div class="font-bold">3. Hoàn tất & Đóng đơn hàng (Close)</div>
+              <div class="text-[11px] text-emerald-700">${o.paymentStatus === 'unpaid' ? 'Khách đã nhận hàng & đã thu đủ COD.' : 'Khách đã nhận hàng thành công.'}</div>
+            </div>
+            <button type="button" onclick="performOrderAction('${escapeHtml(o.id)}', 'close_order')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition whitespace-nowrap">
+              ✅ Khách đã nhận • Đóng đơn
+            </button>
+          </div>`
+          : isClosed
+            ? `<div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold">✅ Đơn hàng đã hoàn thành & đóng lúc ${escapeHtml(new Date(o.closedAt || o.updatedAt || Date.now()).toLocaleString('vi-VN'))}</div>`
+            : `<div class="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-bold">✕ Đơn hàng đã hủy${o.cancelReason ? `: ${escapeHtml(o.cancelReason)}` : ''}</div>`;
+
+      const cancelActionHtml =
+        !isClosed && !isCancelled
+          ? `
+          <div class="pt-2 flex justify-end">
+            <button type="button" onclick="performOrderAction('${escapeHtml(o.id)}', 'cancel_order')" class="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold rounded-xl text-xs transition">
+              Hủy đơn & hoàn tồn kho
+            </button>
+          </div>`
+          : '';
+
+      const timelineHtml = (o.events || [])
+        .slice()
+        .reverse()
+        .map(
+          ev => `
+          <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0 text-xs">
+            <div>
+              <span class="font-bold text-slate-800">${escapeHtml(ev.title)}</span>
+              ${ev.detail ? `<span class="text-slate-600"> — ${escapeHtml(ev.detail)}</span>` : ''}
+            </div>
+            <span class="text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(new Date(ev.at).toLocaleString('vi-VN'))}</span>
+          </div>`
+        )
+        .join('');
+
+      document.getElementById('odModalBody').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Thông tin người nhận</div>
+            <div class="font-bold text-slate-900 text-sm">${escapeHtml(o.customer?.fullName)}</div>
+            <div>📞 ${escapeHtml(o.customer?.phone)}</div>
+            ${o.customer?.email ? `<div>✉️ ${escapeHtml(o.customer.email)}</div>` : '<div class="text-slate-400">Khách không nhập email</div>'}
+            <div>📍 ${escapeHtml(o.customer?.address)}</div>
+            ${o.note ? `<div class="text-amber-700 font-medium pt-1">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Tổng kết tài chính</div>
+            <div class="flex justify-between"><span>Tạm tính:</span><span>${formatVND(o.subtotal)}</span></div>
+            <div class="flex justify-between"><span>Phí ship:</span><span>${o.shippingFee === 0 ? 'Miễn phí' : formatVND(o.shippingFee)}</span></div>
+            ${o.discount > 0 ? `<div class="flex justify-between text-green-600"><span>Giảm (${escapeHtml(o.voucherCode || '')}):</span><span>-${formatVND(o.discount)}</span></div>` : ''}
+            <div class="flex justify-between font-extrabold text-blue-600 text-sm pt-1 border-t border-slate-200"><span>Tổng thu:</span><span>${formatVND(o.totalAmount)}</span></div>
+            ${o.paidAt ? `<div class="text-[11px] text-green-700 pt-1">✓ Tiền về: ${escapeHtml(new Date(o.paidAt).toLocaleString('vi-VN'))} (${escapeHtml(o.paymentGateway || 'manual')})</div>` : ''}
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white border border-slate-200 text-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-400 mb-1.5">Sản phẩm trong đơn</div>
+          ${itemsRows}
+        </div>
+
+        ${paymentActionHtml}
+        ${shippingActionHtml}
+        ${closeActionHtml}
+        ${cancelActionHtml}
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Lịch sử xử lý đơn hàng</div>
+          ${timelineHtml || '<div class="text-xs text-slate-400">Chưa có sự kiện nào.</div>'}
+        </div>
+      `;
+    }
+
+    async function performOrderAction(orderId, action) {
+      const body = { action };
+      if (action === 'confirm_payment') {
+        const refVal = document.getElementById('odPaymentRefInput')?.value?.trim();
+        if (refVal) body.paymentRef = refVal;
+      } else if (action === 'mark_shipping') {
+        body.shippingCarrier = document.getElementById('odCarrierInput')?.value || '';
+        body.trackingCode = document.getElementById('odTrackingInput')?.value?.trim() || '';
+      } else if (action === 'cancel_order') {
+        const reason = prompt('Nhập lý do hủy đơn (tùy chọn):', 'Hủy bởi quản trị viên');
+        if (reason === null) return;
+        body.cancelReason = reason.trim() || 'Hủy bởi quản trị viên';
+      } else if (action === 'close_order') {
+        if (!confirm(`Xác nhận khách đã nhận hàng và đóng đơn ${orderId}?`)) return;
+      }
+
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        await loadAdminOrders();
+        if (action === 'confirm_payment' && data.email?.recipients?.length) {
+          alert(`Đã xác nhận thanh toán cho ${orderId} và gửi email cho người mua: ${data.email.recipients.join(', ')}.`);
+        }
+      } else {
+        alert(data.message || 'Không thể cập nhật đơn hàng');
+      }
     }
 
     async function runAdminCleanup() {
@@ -557,25 +843,6 @@
       } catch (err) {
         alert('Lỗi kết nối khi dọn dẹp dữ liệu');
       }
-    }
-
-    async function updateStatus(orderId, newStatus) {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ status: newStatus })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        await loadAdminOrders();
-        if (newStatus === 'Đã thanh toán' && data.email) {
-          const msg = data.email.sent
-            ? `Đã chuyển đơn ${orderId} sang "Đã thanh toán" và gửi email xác nhận cho ${(data.email.recipients || []).join(', ')}.`
-            : `Đã chuyển đơn ${orderId} sang "Đã thanh toán" (lưu ý chưa gửi được email: ${data.email.reason || 'kiểm tra SMTP_PASS'}).`;
-          alert(msg);
-        }
-      }
-      else alert(data.message || 'Không thể cập nhật trạng thái');
     }
 
     // --- Products ---

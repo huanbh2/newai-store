@@ -678,7 +678,7 @@ describe('NewAI Store API', () => {
         assert.equal(okPayosBody.data.paymentGateway, 'payos');
         assert.equal(sentMails.length, 6); // +2 payment confirmation emails (admin + buyer)
 
-        // 7. Manual admin status change to "Đã thanh toán" also sends confirmation emails
+        // 7. Manual admin confirmation sends ONLY to buyer (no extra email to shop), and supports parallel shipping + close lifecycle
         process.env.ADMIN_PASSWORD = 'admin-mail-check';
         try {
           const order3Res = await fetch(`${baseUrl}/api/orders`, {
@@ -695,11 +695,37 @@ describe('NewAI Store API', () => {
                 address: 'Da Nang'
               },
               items: [{ id: 1, variant: 'Xám Không Gian', quantity: 1 }],
-              paymentMethod: 'cod'
+              paymentMethod: 'vietqr'
             })
           });
           const order3 = (await order3Res.json()).order;
-          assert.equal(sentMails.length, 8);
+          assert.equal(sentMails.length, 8); // +2 creation emails (admin + buyer)
+
+          // Owner new-order email includes signed quick-confirm link
+          const ownerOrder3Email = sentMails[6];
+          assert.equal(ownerOrder3Email.to, 'huanbh2@newai.id.vn');
+          const qcMatch = ownerOrder3Email.html.match(/\/api\/orders\/quick-confirm\?id=NAI-\d{6}&amp;token=([^"&]+)/);
+          assert.ok(qcMatch, 'Owner new-order VietQR email must contain quick-confirm link');
+          const qcToken = decodeURIComponent(qcMatch[1]);
+
+          // GET quick-confirm renders confirmation button WITHOUT mutating order status
+          const qcGetRes = await fetch(`${baseUrl}/api/orders/quick-confirm?id=${order3.id}&token=${encodeURIComponent(qcToken)}`);
+          assert.equal(qcGetRes.status, 200);
+          const qcGetHtml = await qcGetRes.text();
+          assert.ok(qcGetHtml.includes('Xác nhận Đã thanh toán'));
+          const stillUnpaid = (await (await fetch(`${baseUrl}/api/orders/${order3.id}`)).json()).data;
+          assert.equal(stillUnpaid.paymentStatus, 'unpaid');
+
+          // POST quick-confirm confirms payment and emails ONLY buyer (not shop owner!)
+          const qcPostRes = await fetch(`${baseUrl}/api/orders/quick-confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ id: order3.id, token: qcToken }).toString()
+          });
+          assert.equal(qcPostRes.status, 200);
+          assert.equal(sentMails.length, 9); // +1 email (buyer only!)
+          assert.equal(sentMails[8].to, 'thuha@gmail.com');
+          assert.ok(sentMails[8].subject.includes('Thanh toán thành công'));
 
           const { token } = await (
             await fetch(`${baseUrl}/api/admin/login`, {
@@ -709,34 +735,118 @@ describe('NewAI Store API', () => {
             })
           ).json();
 
-          const manualPayRes = await fetch(`${baseUrl}/api/admin/orders/${order3.id}`, {
+          // Ship paid order: fulfillmentStatus becomes "shipping" while paymentStatus stays "paid"!
+          const shipRes = await fetch(`${baseUrl}/api/admin/orders/${order3.id}`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`
             },
-            body: JSON.stringify({ status: 'Đã thanh toán' })
+            body: JSON.stringify({
+              action: 'mark_shipping',
+              shippingCarrier: 'GHN',
+              trackingCode: 'GHN998877'
+            })
+          });
+          const shipBody = await shipRes.json();
+          assert.equal(shipRes.status, 200);
+          assert.equal(shipBody.data.paymentStatus, 'paid');
+          assert.equal(shipBody.data.fulfillmentStatus, 'shipping');
+          assert.equal(shipBody.data.status, 'Đang giao hàng');
+          assert.equal(shipBody.data.shippingCarrier, 'GHN');
+          assert.equal(shipBody.data.trackingCode, 'GHN998877');
+
+          // Close order when customer receives goods
+          const closeRes = await fetch(`${baseUrl}/api/admin/orders/${order3.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ action: 'close_order' })
+          });
+          const closeBody = await closeRes.json();
+          assert.equal(closeRes.status, 200);
+          assert.equal(closeBody.data.fulfillmentStatus, 'closed');
+          assert.equal(closeBody.data.paymentStatus, 'paid');
+          assert.equal(closeBody.data.status, 'Hoàn thành');
+          assert.ok(closeBody.data.closedAt);
+          assert.ok(closeBody.data.events.length >= 4);
+
+          // Closed order cannot be cancelled/re-shipped
+          const lockedRes = await fetch(`${baseUrl}/api/admin/orders/${order3.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ action: 'cancel_order' })
+          });
+          assert.equal(lockedRes.status, 400);
+
+          // Manual admin confirm_payment on another order emails ONLY buyer (no extra email to shop)
+          const order4Res = await fetch(`${baseUrl}/api/orders`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'idempotency-key': 'webhook-test-order-4'
+            },
+            body: JSON.stringify({
+              customer: {
+                fullName: 'Hoang Nam',
+                phone: '0955444333',
+                email: 'nam@gmail.com',
+                address: 'Can Tho'
+              },
+              items: [{ id: 1, variant: 'Trắng Sứ', quantity: 1 }],
+              paymentMethod: 'vietqr'
+            })
+          });
+          const order4 = (await order4Res.json()).order;
+          assert.equal(sentMails.length, 11); // +2 creation emails
+
+          const manualPayRes = await fetch(`${baseUrl}/api/admin/orders/${order4.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ action: 'confirm_payment', paymentRef: 'MB12345' })
           });
           const manualPayBody = await manualPayRes.json();
           assert.equal(manualPayRes.status, 200);
-          assert.equal(manualPayBody.data.status, 'Đã thanh toán');
+          assert.equal(manualPayBody.data.paymentStatus, 'paid');
+          assert.equal(manualPayBody.data.fulfillmentStatus, 'processing');
           assert.equal(manualPayBody.email.sent, true);
-          assert.equal(sentMails.length, 10);
-          assert.ok(sentMails.slice(-2).some(m => m.to === 'thuha@gmail.com' && m.subject.includes('Thanh toán thành công')));
-          assert.ok(sentMails.slice(-2).some(m => m.to === 'huanbh2@newai.id.vn' && m.subject.includes('[Đã thanh toán')));
+          assert.deepEqual(manualPayBody.email.recipients, ['nam@gmail.com']);
+          assert.equal(sentMails.length, 12); // +1 email (buyer only!)
         } finally {
           delete process.env.ADMIN_PASSWORD;
         }
 
-        // Also test sendPaymentConfirmedEmail directly
-        const directRes = await sendPaymentConfirmedEmail({
+        // Also test sendPaymentConfirmedEmail with notifyAdmin default false vs explicit true
+        const directBuyerOnly = await sendPaymentConfirmedEmail({
           ...order2,
           paymentGateway: 'manual',
           paidAmount: order2.totalAmount,
           paidAt: new Date().toISOString()
         });
-        assert.equal(directRes.sent, true);
-        assert.equal(sentMails.length, 12);
+        assert.equal(directBuyerOnly.sent, true);
+        assert.deepEqual(directBuyerOnly.recipients, ['duc@gmail.com']);
+        assert.equal(sentMails.length, 13);
+
+        const directWithAdmin = await sendPaymentConfirmedEmail(
+          {
+            ...order2,
+            paymentGateway: 'sepay',
+            paidAmount: order2.totalAmount,
+            paidAt: new Date().toISOString()
+          },
+          { notifyAdmin: true }
+        );
+        assert.equal(directWithAdmin.sent, true);
+        assert.deepEqual(directWithAdmin.recipients, ['huanbh2@newai.id.vn', 'duc@gmail.com']);
+        assert.equal(sentMails.length, 15);
       } finally {
         transportMock.mock.restore();
         assert.equal(nodemailer.createTransport, origCreateTransport);
