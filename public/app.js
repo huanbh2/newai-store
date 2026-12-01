@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSearchInputs();
   updateWishlistBadge();
   renderCart();
+  restoreAiChatSession();
   if (window.lucide) lucide.createIcons();
 });
 
@@ -1373,6 +1374,150 @@ function openTrackFromChat(orderId) {
   }
 }
 
+const CHAT_STORAGE_KEY = 'newai_chat_session_v1';
+const CHAT_TTL_MS = 48 * 60 * 60 * 1000;
+const CHAT_MAX_STORED = 30;
+const CHAT_NETWORK_WINDOW = 6;
+
+function getChatWelcomeHtml() {
+  return `
+    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 text-slate-700 shadow-sm space-y-2">
+      <p>Xin chào! Mình là <strong>Trợ lý NewAI</strong>. Bạn cần tìm thiết bị AI theo nhu cầu hay mức giá nào? Hãy nhắn mình gợi ý nhé!</p>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button onclick="sendQuickChat('Tư vấn thiết bị dưới 2 triệu')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Dưới 2 triệu</button>
+        <button onclick="sendQuickChat('Tư vấn Mini PC AI')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Mini PC AI</button>
+        <button onclick="sendQuickChat('Tai nghe dịch thuật')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Tai nghe dịch</button>
+        <button onclick="sendQuickChat('Mã giảm giá hiện có')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Mã giảm giá</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderChatMessageBubble(entry) {
+  if (!entry) return '';
+  if (entry.role === 'user') {
+    return `
+      <div class="flex justify-end">
+        <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-3.5 py-2 max-w-[85%] shadow-sm">
+          ${escapeHtml(entry.text)}
+        </div>
+      </div>
+    `;
+  }
+
+  const formattedReply = escapeHtml(entry.text || '')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>');
+
+  const resolvedSuggested =
+    Array.isArray(entry.suggestedProducts) && entry.suggestedProducts.length > 0
+      ? entry.suggestedProducts
+      : (entry.suggestedIds || []).map(id => getProductById(id)).filter(Boolean);
+
+  for (const sp of resolvedSuggested) {
+    if (sp && sp.id) chatSuggestedCache.set(sp.id, sp);
+  }
+
+  const suggestedCards = resolvedSuggested
+    .map(p => {
+      const outOfStock = Number(p.stock) <= 0;
+      return `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <button type="button" onclick="viewProductDetail(${p.id})" class="w-full flex items-center gap-2.5 text-left group">
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-lg object-cover shrink-0 border border-slate-200 bg-white">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-slate-800 group-hover:text-blue-600 text-xs line-clamp-2 transition">${escapeHtml(p.name)}</div>
+              <div class="text-blue-600 font-extrabold text-xs mt-0.5">${formatVND(p.price)}</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="viewProductDetail(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold transition">
+              Chi tiết
+            </button>
+            <button type="button" onclick="addToCartFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 disabled:opacity-50 text-blue-700 text-[11px] font-bold transition">
+              + Giỏ
+            </button>
+            <button type="button" onclick="buyNowFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="flex-1 py-1.5 px-2.5 rounded-lg ${outOfStock ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white'} text-[11px] font-bold transition text-center">
+              ${outOfStock ? 'Hết hàng' : 'Mua ngay'}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const actionBtnHtml =
+    entry.action && entry.action.type === 'open_track_modal'
+      ? `
+        <button type="button" onclick="openTrackFromChat('${escapeHtml(entry.action.orderId || '')}')" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition text-center">
+          ${escapeHtml(entry.action.label || 'Mở Tra cứu đơn')}
+        </button>
+      `
+      : '';
+
+  return `
+    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 max-w-[92%] text-slate-700 shadow-sm space-y-2">
+      <div>${formattedReply}</div>
+      ${suggestedCards ? `<div class="space-y-1.5 pt-1">${suggestedCards}</div>` : ''}
+      ${actionBtnHtml ? `<div class="pt-1">${actionBtnHtml}</div>` : ''}
+    </div>
+  `;
+}
+
+function saveAiChatSession() {
+  try {
+    chatHistory = chatHistory.slice(-CHAT_MAX_STORED);
+    localStorage.setItem(
+      CHAT_STORAGE_KEY,
+      JSON.stringify({ updatedAt: Date.now(), messages: chatHistory })
+    );
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+function restoreAiChatSession() {
+  const box = document.getElementById('aiChatMessages');
+  if (!box) return;
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      !Array.isArray(parsed.messages) ||
+      !parsed.updatedAt ||
+      Date.now() - parsed.updatedAt > CHAT_TTL_MS
+    ) {
+      localStorage.removeItem(CHAT_STORAGE_KEY);
+      return;
+    }
+    chatHistory = parsed.messages
+      .filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string')
+      .slice(-CHAT_MAX_STORED);
+
+    if (chatHistory.length > 0) {
+      box.innerHTML = getChatWelcomeHtml() + chatHistory.map(renderChatMessageBubble).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch {
+    localStorage.removeItem(CHAT_STORAGE_KEY);
+  }
+}
+
+function clearAiChatHistory() {
+  chatHistory = [];
+  try {
+    localStorage.removeItem(CHAT_STORAGE_KEY);
+  } catch {}
+  const box = document.getElementById('aiChatMessages');
+  if (box) {
+    box.innerHTML = getChatWelcomeHtml();
+  }
+  showToast('Đã tạo cuộc trò chuyện mới', 'info');
+}
+
 function sendQuickChat(text) {
   const input = document.getElementById('aiChatInput');
   if (input) input.value = text;
@@ -1397,13 +1542,13 @@ async function submitAiChat(e) {
   const originalSendHtml = sendBtn.innerHTML;
   sendBtn.innerHTML = `<span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin inline-block"></span>`;
 
-  box.innerHTML += `
-    <div class="flex justify-end">
-      <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-3.5 py-2 max-w-[85%] shadow-sm">
-        ${escapeHtml(msg)}
-      </div>
-    </div>
-  `;
+  // Only transmit sliding window of recent plain-text turns (~2KB max)
+  const networkHistory = chatHistory.slice(-CHAT_NETWORK_WINDOW).map(m => ({
+    role: m.role,
+    text: String(m.text || '').slice(0, 500)
+  }));
+
+  box.innerHTML += renderChatMessageBubble({ role: 'user', text: msg });
   box.scrollTop = box.scrollHeight;
 
   const loadingId = 'chat-loading-' + Date.now();
@@ -1448,7 +1593,7 @@ async function submitAiChat(e) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: msg, history: chatHistory }),
+      body: JSON.stringify({ message: msg, history: networkHistory }),
       signal: controller.signal
     });
     const data = await res.json();
@@ -1456,66 +1601,22 @@ async function submitAiChat(e) {
     document.getElementById(loadingId)?.remove();
 
     const replyText = data.reply || 'Xin lỗi, mình chưa hiểu ý bạn. Bạn thử hỏi lại nhé!';
-    chatHistory.push({ role: 'user', text: msg }, { role: 'model', text: replyText });
-
-    const formattedReply = escapeHtml(replyText)
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/\n/g, '<br>');
-
     const resolvedSuggested =
       Array.isArray(data.suggestedProducts) && data.suggestedProducts.length > 0
         ? data.suggestedProducts
         : (data.suggestedIds || []).map(id => getProductById(id)).filter(Boolean);
 
-    for (const sp of resolvedSuggested) {
-      if (sp && sp.id) chatSuggestedCache.set(sp.id, sp);
-    }
+    const modelEntry = {
+      role: 'model',
+      text: replyText,
+      suggestedProducts: resolvedSuggested,
+      action: data.action || null,
+      ts: Date.now()
+    };
+    chatHistory.push({ role: 'user', text: msg, ts: Date.now() }, modelEntry);
+    saveAiChatSession();
 
-    const suggestedCards = resolvedSuggested
-      .map(p => {
-        const outOfStock = Number(p.stock) <= 0;
-        return `
-        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <button type="button" onclick="viewProductDetail(${p.id})" class="w-full flex items-center gap-2.5 text-left group">
-            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-lg object-cover shrink-0 border border-slate-200 bg-white">
-            <div class="min-w-0 flex-1">
-              <div class="font-bold text-slate-800 group-hover:text-blue-600 text-xs line-clamp-2 transition">${escapeHtml(p.name)}</div>
-              <div class="text-blue-600 font-extrabold text-xs mt-0.5">${formatVND(p.price)}</div>
-            </div>
-          </button>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="viewProductDetail(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold transition">
-              Chi tiết
-            </button>
-            <button type="button" onclick="addToCartFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 disabled:opacity-50 text-blue-700 text-[11px] font-bold transition">
-              + Giỏ
-            </button>
-            <button type="button" onclick="buyNowFromChat(${p.id})" ${outOfStock ? 'disabled' : ''} class="flex-1 py-1.5 px-2.5 rounded-lg ${outOfStock ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white'} text-[11px] font-bold transition text-center">
-              ${outOfStock ? 'Hết hàng' : 'Mua ngay'}
-            </button>
-          </div>
-        </div>
-      `;
-      })
-      .join('');
-
-    const actionBtnHtml =
-      data.action && data.action.type === 'open_track_modal'
-        ? `
-        <button type="button" onclick="openTrackFromChat('${escapeHtml(data.action.orderId || '')}')" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition text-center">
-          ${escapeHtml(data.action.label || 'Mở Tra cứu đơn')}
-        </button>
-      `
-        : '';
-
-    box.innerHTML += `
-      <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 max-w-[92%] text-slate-700 shadow-sm space-y-2">
-        <div>${formattedReply}</div>
-        ${suggestedCards ? `<div class="space-y-1.5 pt-1">${suggestedCards}</div>` : ''}
-        ${actionBtnHtml ? `<div class="pt-1">${actionBtnHtml}</div>` : ''}
-      </div>
-    `;
+    box.innerHTML += renderChatMessageBubble(modelEntry);
   } catch (err) {
     clearInterval(stepTimer);
     document.getElementById(loadingId)?.remove();

@@ -514,9 +514,14 @@
             <div class="text-[11px] text-blue-100">Tư vấn sản phẩm & ưu đãi 24/7</div>
           </div>
         </div>
-        <button onclick="toggleAiChat()" class="p-1.5 hover:bg-white/20 rounded-lg transition" aria-label="Đóng chat">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <div class="flex items-center gap-1">
+          <button type="button" id="clearAiChatBtn" onclick="clearAiChatHistory()" class="p-1.5 hover:bg-white/20 rounded-lg transition text-blue-100 hover:text-white" title="Cuộc trò chuyện mới" aria-label="Xóa lịch sử chat">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+          <button onclick="toggleAiChat()" class="p-1.5 hover:bg-white/20 rounded-lg transition" aria-label="Đóng chat">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
 
       <div id="aiChatMessages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 min-h-[260px] max-h-[380px] text-xs sm:text-sm">
@@ -524,6 +529,7 @@
           <p>Xin chào! Mình là <strong>Trợ lý NewAI</strong>. Bạn cần tìm thiết bị AI theo nhu cầu hay mức giá nào? Hãy nhắn mình gợi ý nhé!</p>
           <div class="flex flex-wrap gap-1.5 pt-1">
             <button onclick="sendQuickChat('Tư vấn thiết bị dưới 2 triệu')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Dưới 2 triệu</button>
+            <button onclick="sendQuickChat('Tư vấn Mini PC AI')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Mini PC AI</button>
             <button onclick="sendQuickChat('Tai nghe dịch thuật')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Tai nghe dịch</button>
             <button onclick="sendQuickChat('Mã giảm giá hiện có')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-[11px] font-semibold transition">Mã giảm giá</button>
           </div>
