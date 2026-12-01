@@ -301,46 +301,47 @@ function renderProducts() {
             type="button"
             onclick="toggleWishlist(${p.id}, event)"
             aria-label="Yêu thích"
-            class="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow flex items-center justify-center text-sm transition hover:scale-110"
+            class="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 hover:bg-white shadow-sm flex items-center justify-center transition hover:scale-110 ${isFav ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'}"
           >
-            ${isFav ? '❤️' : '🤍'}
+            <i data-lucide="heart" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
           </button>
         </div>
 
         <!-- Info -->
-        <div class="p-4 flex-1 flex flex-col">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 truncate">
+        <div class="p-3 sm:p-4 flex-1 flex flex-col">
+          <div class="flex items-center justify-between gap-1.5 mb-1">
+            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-blue-600 truncate">
               ${escapeHtml(p.categoryName)}
             </span>
-            <span class="text-[10px] font-semibold ${outOfStock ? 'text-red-500' : 'text-slate-400'}">
+            <span class="text-[10px] font-semibold shrink-0 ${outOfStock ? 'text-red-500' : 'text-slate-400'}">
               ${outOfStock ? 'Hết hàng' : `Còn ${p.stock}`}
             </span>
           </div>
           <h3 
-            class="font-bold text-slate-800 text-sm sm:text-base line-clamp-2 hover:text-blue-600 cursor-pointer transition mb-1.5"
+            class="font-bold text-slate-800 text-xs sm:text-sm line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem] hover:text-blue-600 cursor-pointer transition mb-1.5"
             onclick="viewProductDetail(${p.id})"
           >
             ${escapeHtml(p.name)}
           </h3>
 
           <!-- Rating -->
-          <div class="flex items-center gap-1.5 text-xs text-slate-500 mb-3">
+          <div class="flex items-center gap-1 text-[11px] sm:text-xs text-slate-500 mb-2.5">
             <div class="flex text-amber-400">
               <i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i>
             </div>
             <span class="font-bold text-slate-700">${p.rating}</span>
-            <span>(${p.reviews} đánh giá)</span>
+            <span class="hidden sm:inline">(${p.reviews} đánh giá)</span>
+            <span class="sm:hidden">(${p.reviews})</span>
           </div>
 
           <!-- Price & Action -->
-          <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-base font-extrabold text-blue-700">
+          <div class="mt-auto pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+            <div class="min-w-0">
+              <div class="text-sm sm:text-base font-extrabold text-blue-700 truncate">
                 ${formatVND(p.price)}
               </div>
               ${p.originalPrice ? `
-                <div class="text-xs text-slate-400 line-through">
+                <div class="text-[10px] sm:text-xs text-slate-400 line-through truncate">
                   ${formatVND(p.originalPrice)}
                 </div>
               ` : ''}
@@ -349,7 +350,7 @@ function renderProducts() {
             <button 
               onclick="addToCart(${p.id})"
               ${outOfStock ? 'disabled' : ''}
-              class="p-2.5 ${outOfStock ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white'} rounded-xl transition duration-200 shadow-sm"
+              class="shrink-0 p-2 sm:p-2.5 ${outOfStock ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white'} rounded-xl transition duration-200 shadow-sm"
               title="${outOfStock ? 'Tạm hết hàng' : 'Thêm vào giỏ'}"
             >
               <i data-lucide="shopping-cart" class="w-4 h-4"></i>

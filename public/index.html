@@ -129,71 +129,70 @@
   </header>
 
   <!-- Hero Banner -->
-  <section class="relative overflow-hidden bg-gradient-to-b from-blue-50/60 to-white py-12 sm:py-16 border-b border-slate-100">
-    <div class="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))] pointer-events-none"></div>
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        
-        <div class="lg:col-span-7 space-y-5 text-center lg:text-left">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100/80 text-blue-700 text-xs font-semibold tracking-wide uppercase">
-            <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-            Kỷ Nguyên Trí Tuệ Nhân Tạo 2026
+  <section class="py-5 sm:py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white p-6 sm:p-10 shadow-xl">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+        <div class="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 space-y-5 text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-blue-200 text-xs font-semibold tracking-wide uppercase">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Bộ Sưu Tập AI & Smart Home 2026
+            </div>
+            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15]">
+              Công Nghệ AI <span class="bg-gradient-to-r from-blue-400 via-sky-300 to-indigo-300 bg-clip-text text-transparent">Thông Minh Hơn</span> Cho Cuộc Sống Hiện Đại
+            </h1>
+            <p class="text-sm sm:text-base text-slate-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+              100+ thiết bị chính hãng từ kính AR dịch thuật, nhẫn sức khỏe Titanium, robot hút bụi LiDAR đến Mini PC chạy AI cục bộ.
+            </p>
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+              <a href="#productsSection" class="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-600/30 transition">
+                Khám phá 100+ sản phẩm
+              </a>
+              <button onclick="copyVoucher('NEWAI2026')" class="px-5 py-3 bg-white/10 hover:bg-white/15 text-white border border-white/20 text-sm font-semibold rounded-xl transition flex items-center gap-2">
+                <i data-lucide="ticket-percent" class="w-4 h-4 text-sky-300"></i>
+                Mã NEWAI2026 (-10%)
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-2 text-xs text-slate-300 font-medium">
+              <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Giao nhanh 2–4h</span>
+              <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i> Bảo hành 1 đổi 1</span>
+              <span class="flex items-center gap-1.5"><i data-lucide="qr-code" class="w-3.5 h-3.5 text-sky-400"></i> VietQR & COD</span>
+            </div>
           </div>
-          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]">
-            Nâng Tầm Cuộc Sống Với <span class="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Thiết Bị Công Nghệ AI</span>
-          </h1>
-          <p class="text-base sm:text-lg text-slate-600 max-w-xl mx-auto lg:mx-0">
-            Khám phá bộ sưu tập kính AR thông minh, loa trợ lý giọng nói GPT-4o tiếng Việt, robot dọn dẹp AI và bản quyền phần mềm chính hãng tại <strong>newai.id.vn</strong>.
-          </p>
-          <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
-            <a href="#productsSection" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition">
-              Khám phá sản phẩm
-            </a>
-            <button onclick="copyVoucher('NEWAI2026')" class="px-5 py-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold rounded-xl transition flex items-center gap-2">
-              <i data-lucide="ticket-percent" class="w-4 h-4 text-purple-600"></i>
-              Lấy mã giảm 10%
+
+          <!-- Featured Hardware Bento Showcase -->
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+            <button type="button" onclick="viewProductDetail(6)" class="text-left group bg-white/10 hover:bg-white/15 border border-white/15 rounded-2xl p-2.5 backdrop-blur transition">
+              <img src="/images/products/robot-vacuum.jpg" alt="Robot hút bụi AI" class="w-full h-24 sm:h-28 object-cover rounded-xl mb-2 group-hover:scale-[1.02] transition">
+              <div class="text-xs font-bold text-white truncate">Robovac X10 LiDAR</div>
+              <div class="text-[11px] text-sky-300 font-bold">7.990.000đ</div>
+            </button>
+            <button type="button" onclick="viewProductDetail(8)" class="text-left group bg-white/10 hover:bg-white/15 border border-white/15 rounded-2xl p-2.5 backdrop-blur transition">
+              <img src="/images/products/smart-ring.jpg" alt="Nhẫn thông minh Titanium" class="w-full h-24 sm:h-28 object-cover rounded-xl mb-2 group-hover:scale-[1.02] transition">
+              <div class="text-xs font-bold text-white truncate">NewAI Smart Ring</div>
+              <div class="text-[11px] text-sky-300 font-bold">2.450.000đ</div>
+            </button>
+            <button type="button" onclick="viewProductDetail(32)" class="text-left group bg-white/10 hover:bg-white/15 border border-white/15 rounded-2xl p-2.5 backdrop-blur transition">
+              <img src="/images/products/neck-fan.jpg" alt="Quạt đeo cổ AI" class="w-full h-24 sm:h-28 object-cover rounded-xl mb-2 group-hover:scale-[1.02] transition">
+              <div class="text-xs font-bold text-white truncate">CoolNeck Pro AI</div>
+              <div class="text-[11px] text-sky-300 font-bold">1.190.000đ</div>
+            </button>
+            <button type="button" onclick="viewProductDetail(52)" class="text-left group bg-white/10 hover:bg-white/15 border border-white/15 rounded-2xl p-2.5 backdrop-blur transition">
+              <img src="/images/products/webcam.jpg" alt="Webcam 4K AI Tracking" class="w-full h-24 sm:h-28 object-cover rounded-xl mb-2 group-hover:scale-[1.02] transition">
+              <div class="text-xs font-bold text-white truncate">StreamCam 4K AI</div>
+              <div class="text-[11px] text-sky-300 font-bold">2.290.000đ</div>
             </button>
           </div>
         </div>
-
-        <!-- Hero Highlights Box -->
-        <div class="lg:col-span-5 grid grid-cols-2 gap-4">
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <i data-lucide="zap" class="w-5 h-5"></i>
-            </div>
-            <h4 class="font-bold text-slate-900 text-sm">Giao Hàng Siêu Tốc</h4>
-            <p class="text-xs text-slate-500">Nhận hàng trong 2-4h tại nội thành hoặc 1-2 ngày toàn quốc.</p>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
-            <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-            </div>
-            <h4 class="font-bold text-slate-900 text-sm">Bảo Hành 1 Đổi 1</h4>
-            <p class="text-xs text-slate-500">Chính hãng 12-24 tháng, đổi mới ngay trong 30 ngày đầu.</p>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
-            <div class="w-10 h-10 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
-              <i data-lucide="qr-code" class="w-5 h-5"></i>
-            </div>
-            <h4 class="font-bold text-slate-900 text-sm">VietQR Tiện Lợi</h4>
-            <p class="text-xs text-slate-500">Quét mã chuyển khoản tức thì, xác nhận đơn hàng tự động.</p>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-blue-300 transition">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <i data-lucide="headset" class="w-5 h-5"></i>
-            </div>
-            <h4 class="font-bold text-slate-900 text-sm">Hỗ Trợ 24/7</h4>
-            <p class="text-xs text-slate-500">Tư vấn kỹ thuật tận tâm qua mail huanbh2@newai.id.vn.</p>
-          </div>
-        </div>
-
       </div>
     </div>
   </section>
 
   <!-- Products Main Section -->
-  <main id="productsSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <main id="productsSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     
     <!-- Filter & Sort Bar -->
     <div class="space-y-4 mb-6">
@@ -235,8 +234,8 @@
       </div>
     </div>
 
-    <!-- Product Grid -->
-    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+    <!-- Product Grid (2-col compact on mobile, 3-col tablet, 4-col desktop) -->
+    <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
       <!-- Dynamic Products Rendered Here -->
     </div>
 
@@ -601,7 +600,7 @@
       </div>
     </div>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 mt-8 pt-6 text-center text-xs text-slate-500">
-      &copy; 2026 NewAI Store. All rights reserved. Cửa hàng demo tích hợp VietQR & Email máy chủ P.A Việt Nam.
+      &copy; 2026 NewAI Store (newai.id.vn) — Thiết bị công nghệ & Giải pháp AI chính hãng.
     </div>
   </footer>
 

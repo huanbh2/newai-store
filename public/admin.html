@@ -15,22 +15,27 @@
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
   <!-- Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <a href="/" class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow">
-          <i data-lucide="cpu" class="w-5 h-5"></i>
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="/" class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
         </a>
-        <div>
-          <div class="font-extrabold text-lg text-slate-900 leading-tight">NewAI Store Admin</div>
-          <div class="text-[11px] text-slate-500">Quản lý đơn hàng, sản phẩm, voucher & cài đặt</div>
+        <div class="flex items-baseline gap-2">
+          <span class="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">NewAI Store</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">Admin</span>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <a href="/" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-blue-600 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition">
-          ← Về trang bán hàng
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="headerHealthPill" type="button" onclick="if(adminToken) switchAdminTab('settings')" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600 transition">
+          <span id="headerHealthDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="headerHealthText">Hệ thống</span>
+        </button>
+        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-blue-600 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition flex items-center gap-1">
+          <span>Xem shop</span>
+          <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
         </a>
-        <button id="logoutBtn" onclick="logoutAdmin()" class="hidden text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition">
+        <button id="logoutBtn" onclick="logoutAdmin()" class="hidden text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition">
           Đăng xuất
         </button>
       </div>
@@ -45,7 +50,7 @@
           <i data-lucide="shield-lock" class="w-6 h-6"></i>
         </div>
         <h1 class="text-xl font-extrabold text-slate-900">Đăng nhập Quản trị viên</h1>
-        <p class="text-xs text-slate-500">Nhập mật khẩu `ADMIN_PASSWORD` đã cấu hình trên Vercel.</p>
+        <p class="text-xs text-slate-500">Nhập mật khẩu <code>ADMIN_PASSWORD</code> đã cấu hình trên Vercel.</p>
       </div>
 
       <div id="loginAlert" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
@@ -63,45 +68,59 @@
   </main>
 
   <!-- Dashboard View -->
-  <main id="dashboardSection" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-
-    <!-- System Architecture & Cache Status Bar -->
-    <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="dbBadge" class="px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-700">DB: --</span>
-        <span id="cacheBadge" class="px-2.5 py-1 rounded-full font-bold bg-blue-50 text-blue-700">Cache: --</span>
-      </div>
-      <div id="cacheMetricsText" class="text-slate-500 font-medium">
-        Hits: 0 • Misses: 0 • Chặn đơn trùng: 0 • Chống spam: 0
-      </div>
-    </div>
-
-    <!-- Banner when Postgres not connected yet -->
-    <div id="postgresHintBanner" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-blue-900">
-      <i data-lucide="database" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+  <main id="dashboardSection" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Banner only shown when Postgres is not connected -->
+    <div id="postgresHintBanner" class="hidden mb-5 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-900">
+      <i data-lucide="database" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
       <div>
         <div class="font-bold">Chưa kết nối Neon PostgreSQL</div>
-        <p class="text-xs text-blue-800 mt-0.5">
-          Hãy vào <strong>Vercel → Storage → Neon (Postgres Free)</strong> → <strong>Connect Project</strong> vào <code>newai-store</code> rồi <strong>Redeploy</strong> để lưu đơn hàng, sản phẩm, voucher và đánh giá vào PostgreSQL vĩnh viễn.
+        <p class="text-xs text-amber-800 mt-0.5">
+          Hãy vào <strong>Vercel → Storage → Neon</strong> → <strong>Connect Project</strong> vào <code>newai-store</code> rồi <strong>Redeploy</strong> để dữ liệu được lưu vĩnh viễn.
         </p>
       </div>
     </div>
 
-    <!-- Tab Switcher -->
-    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-      <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition">
-        📦 Đơn hàng
-      </button>
-      <button id="tabProductsBtn" onclick="switchAdminTab('products')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
-        🛍️ Sản phẩm & Kho
-      </button>
-      <button id="tabVouchersBtn" onclick="switchAdminTab('vouchers')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
-        🎟️ Mã giảm giá
-      </button>
-      <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
-        ⚙️ Cài đặt Shop
-      </button>
-    </div>
+    <div class="flex flex-col lg:flex-row gap-6 items-start">
+      <!-- Navigation Sidebar (Desktop vertical, Mobile horizontal pills) -->
+      <aside class="w-full lg:w-56 shrink-0 lg:sticky lg:top-20 space-y-4">
+        <nav class="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-sm whitespace-nowrap transition">
+            <span class="flex items-center gap-2"><i data-lucide="shopping-bag" class="w-4 h-4"></i><span>Đơn hàng</span></span>
+            <span id="navBadgeOrders" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-white/20 text-white">0</span>
+          </button>
+          <button id="tabProductsBtn" onclick="switchAdminTab('products')" class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 whitespace-nowrap transition">
+            <span class="flex items-center gap-2"><i data-lucide="boxes" class="w-4 h-4"></i><span>Sản phẩm & Kho</span></span>
+            <span id="navBadgeProducts" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-100 text-slate-600">--</span>
+          </button>
+          <button id="tabVouchersBtn" onclick="switchAdminTab('vouchers')" class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 whitespace-nowrap transition">
+            <span class="flex items-center gap-2"><i data-lucide="ticket-percent" class="w-4 h-4"></i><span>Mã giảm giá</span></span>
+          </button>
+          <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 whitespace-nowrap transition">
+            <span class="flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4"></i><span>Cài đặt & Hệ thống</span></span>
+          </button>
+        </nav>
+
+        <div class="hidden lg:block rounded-2xl bg-white border border-slate-200 p-3.5 text-[11px] text-slate-500 space-y-1.5">
+          <div class="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Hạ tầng kết nối</div>
+          <div class="flex items-center justify-between">
+            <span>Database</span>
+            <span id="sidebarDbState" class="font-bold text-slate-700">--</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Cache</span>
+            <span id="sidebarCacheState" class="font-bold text-slate-700">--</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Workspace Content -->
+      <div class="flex-1 min-w-0 w-full space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 id="workspaceTitle" class="text-lg sm:text-xl font-extrabold text-slate-900">Quản lý Đơn hàng</h1>
+            <p id="workspaceSubtitle" class="text-xs text-slate-500">Theo dõi thanh toán, lên vận đơn và đóng đơn hoàn thành</p>
+          </div>
+        </div>
 
     <!-- TAB 1: ORDERS -->
     <section id="ordersTabContent" class="space-y-5">
@@ -459,10 +478,10 @@
       </div>
     </section>
 
-    <!-- TAB 4: STORE SETTINGS -->
-    <section id="settingsTabContent" class="hidden">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 max-w-2xl space-y-4">
-        <h2 class="font-bold text-slate-900 text-base">Cài đặt Cửa hàng (PostgreSQL + Redis Cache)</h2>
+    <!-- TAB 4: STORE SETTINGS & SYSTEM -->
+    <section id="settingsTabContent" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <h2 class="font-bold text-slate-900 text-base">Cài đặt Cửa hàng</h2>
         <form onsubmit="handleSaveSettings(event)" class="space-y-4 text-xs sm:text-sm">
           <div>
             <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Tên cửa hàng</label>
@@ -494,15 +513,33 @@
             Lưu cấu hình cửa hàng
           </button>
         </form>
+      </div>
 
-        <div class="pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1.5">
-          <div class="font-bold text-slate-800">Webhook tự động xác nhận VietQR (SePay / PayOS)</div>
-          <div>URL nhận Webhook: <code class="px-2 py-0.5 bg-slate-100 rounded font-mono text-blue-700">https://www.newai.id.vn/api/webhooks/payment</code></div>
-          <div>Biến môi trường Vercel: <code class="font-mono">SEPAY_WEBHOOK_SECRET</code> (hoặc <code class="font-mono">PAYMENT_WEBHOOK_SECRET</code>) cho SePay, hoặc <code class="font-mono">PAYOS_CHECKSUM_KEY</code> cho PayOS.</div>
+      <div class="lg:col-span-5 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 text-xs">
+          <div class="font-bold text-slate-900 text-sm">Tình trạng Hạ tầng & Cache</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="dbBadge" class="px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-700">DB: --</span>
+            <span id="cacheBadge" class="px-2.5 py-1 rounded-full font-bold bg-blue-50 text-blue-700">Cache: --</span>
+          </div>
+          <div id="cacheMetricsText" class="text-slate-500 font-medium bg-slate-50 p-3 rounded-xl border border-slate-100">
+            Hits: 0 • Misses: 0 • Chặn đơn trùng: 0 • Chống spam: 0
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-xs text-slate-600 space-y-2">
+          <div class="font-bold text-slate-900 text-sm">Webhook VietQR & Xác nhận 1 chạm</div>
+          <p>Hỗ trợ xác nhận thanh toán trực tiếp qua nút bấm trong Email đơn mới, hoặc kết nối webhook (SePay / PayOS / Android):</p>
+          <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100 font-mono text-[11px] text-blue-700 break-all">
+            https://www.newai.id.vn/api/webhooks/payment
+          </div>
+          <div class="text-[11px] text-slate-500">Biến môi trường tùy chọn: <code>SEPAY_WEBHOOK_SECRET</code>, <code>PAYMENT_WEBHOOK_SECRET</code>, <code>PAYOS_CHECKSUM_KEY</code>.</div>
         </div>
       </div>
     </section>
 
+      </div>
+    </div>
   </main>
 
   <script>
@@ -528,10 +565,23 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeOrderModal();
+          closeProductEditor();
+        }
+      });
       if (adminToken) {
         showDashboard();
       }
     });
+
+    const WORKSPACE_HEADERS = {
+      orders: ['Quản lý Đơn hàng', 'Theo dõi thanh toán, lên vận đơn và đóng đơn hoàn thành'],
+      products: ['Sản phẩm & Kho hàng', 'Dashboard tồn kho, sức mua và trình chỉnh sửa toàn bộ thông số sản phẩm'],
+      vouchers: ['Mã giảm giá', 'Tạo và bật/tắt voucher khuyến mãi áp dụng khi thanh toán'],
+      settings: ['Cài đặt & Hệ thống', 'Cấu hình cửa hàng, theo dõi hiệu năng cache và webhook VietQR']
+    };
 
     function switchAdminTab(tab) {
       const tabs = ['orders', 'products', 'vouchers', 'settings'];
@@ -540,11 +590,17 @@
         const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
         if (t === tab) {
           sec.classList.remove('hidden');
-          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white transition';
+          btn.className = 'flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-sm whitespace-nowrap transition';
         } else {
           sec.classList.add('hidden');
-          btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
+          btn.className = 'flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 whitespace-nowrap transition';
         }
+      }
+
+      const hdr = WORKSPACE_HEADERS[tab];
+      if (hdr) {
+        document.getElementById('workspaceTitle').textContent = hdr[0];
+        document.getElementById('workspaceSubtitle').textContent = hdr[1];
       }
 
       if (tab === 'orders') loadAdminOrders();
@@ -608,24 +664,62 @@
       const cacheBadge = document.getElementById('cacheBadge');
       const metrics = document.getElementById('cacheMetricsText');
       const pgHint = document.getElementById('postgresHintBanner');
+      const headerPill = document.getElementById('headerHealthPill');
+      const headerDot = document.getElementById('headerHealthDot');
+      const headerText = document.getElementById('headerHealthText');
+      const sidebarDb = document.getElementById('sidebarDbState');
+      const sidebarCache = document.getElementById('sidebarCacheState');
+
+      if (headerPill) headerPill.classList.remove('hidden');
 
       if (storageMode === 'postgres') {
-        dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-green-100 text-green-700';
-        dbBadge.textContent = 'Primary DB: Neon PostgreSQL';
-        pgHint.classList.add('hidden');
+        if (dbBadge) {
+          dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-green-100 text-green-700';
+          dbBadge.textContent = 'Primary DB: Neon PostgreSQL';
+        }
+        if (pgHint) pgHint.classList.add('hidden');
+        if (headerDot) headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (headerText) headerText.textContent = 'Neon + Redis';
+        if (sidebarDb) {
+          sidebarDb.className = 'font-bold text-emerald-600';
+          sidebarDb.textContent = 'Neon Postgres';
+        }
       } else if (storageMode === 'redis') {
-        dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-amber-100 text-amber-800';
-        dbBadge.textContent = 'Primary DB: Upstash Redis (chưa nối Postgres)';
-        pgHint.classList.remove('hidden');
+        if (dbBadge) {
+          dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-amber-100 text-amber-800';
+          dbBadge.textContent = 'Primary DB: Upstash Redis';
+        }
+        if (pgHint) pgHint.classList.remove('hidden');
+        if (headerDot) headerDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (headerText) headerText.textContent = 'Redis Only';
+        if (sidebarDb) {
+          sidebarDb.className = 'font-bold text-amber-600';
+          sidebarDb.textContent = 'Redis';
+        }
       } else {
-        dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-red-100 text-red-700';
-        dbBadge.textContent = 'Primary DB: RAM tạm thời';
-        pgHint.classList.remove('hidden');
+        if (dbBadge) {
+          dbBadge.className = 'px-2.5 py-1 rounded-full font-bold bg-red-100 text-red-700';
+          dbBadge.textContent = 'Primary DB: RAM';
+        }
+        if (pgHint) pgHint.classList.remove('hidden');
+        if (headerDot) headerDot.className = 'w-2 h-2 rounded-full bg-red-500';
+        if (headerText) headerText.textContent = 'Memory';
+        if (sidebarDb) {
+          sidebarDb.className = 'font-bold text-red-600';
+          sidebarDb.textContent = 'RAM';
+        }
       }
 
       if (cacheStats) {
-        cacheBadge.textContent = `Cache: ${cacheStats.mode === 'redis' ? 'Upstash Redis' : 'Memory'}`;
-        metrics.textContent = `Hits: ${cacheStats.hits || 0} • Misses: ${cacheStats.misses || 0} • Chặn đơn trùng: ${cacheStats.dedupPrevented || 0} • Chống spam: ${cacheStats.rateLimited || 0}`;
+        const isRedis = cacheStats.mode === 'redis';
+        if (cacheBadge) cacheBadge.textContent = `Cache: ${isRedis ? 'Upstash Redis' : 'Memory'}`;
+        if (sidebarCache) {
+          sidebarCache.className = `font-bold ${isRedis ? 'text-blue-600' : 'text-slate-600'}`;
+          sidebarCache.textContent = isRedis ? 'Upstash Redis' : 'Memory';
+        }
+        if (metrics) {
+          metrics.textContent = `Hits: ${cacheStats.hits || 0} • Misses: ${cacheStats.misses || 0} • Chặn đơn trùng: ${cacheStats.dedupPrevented || 0} • Chống spam: ${cacheStats.rateLimited || 0}`;
+        }
       }
     }
 
@@ -645,6 +739,12 @@
         document.getElementById('statPendingQr').textContent = data.stats.pendingQr;
         document.getElementById('statNeedShipping').textContent = data.stats.needShipping ?? 0;
         document.getElementById('statCompleted').textContent = data.stats.completed;
+
+        const navOrdersEl = document.getElementById('navBadgeOrders');
+        if (navOrdersEl) {
+          const openCount = (data.stats.pendingQr || 0) + (data.stats.needShipping || 0);
+          navOrdersEl.textContent = openCount > 0 ? openCount : data.stats.totalOrders;
+        }
 
         updateSystemStatusBar(data.storageMode, data.cacheStats);
         renderOrderStagePills();
@@ -1053,6 +1153,8 @@
       if (!data.success) return;
       allAdminProducts = data.data || [];
       productSummary = data.summary || null;
+      const navProdEl = document.getElementById('navBadgeProducts');
+      if (navProdEl) navProdEl.textContent = allAdminProducts.length;
       if (data.categories) productCategoryNames = data.categories;
       renderProductsDashboard();
       renderProdStockPills();
