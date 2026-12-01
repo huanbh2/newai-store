@@ -386,20 +386,30 @@ describe('NewAI Store API', () => {
       const h2 = await (await fetch(`${baseUrl}/api/health`)).json();
       assert.ok(h2.cache.hits > h1.cache.hits);
 
-      // Update price invalidates cache and reflects immediately
+      // Update price, stock, specs invalidates cache and reflects immediately
       const patchRes = await fetch(`${baseUrl}/api/admin/products/${createdProd.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ price: 890000, stock: 12 })
+        body: JSON.stringify({ price: 890000, stock: 12, specs: { Pin: '40 giờ', KetNoi: 'USB-C' } })
       });
       assert.equal(patchRes.status, 200);
+
+      const adminListRes = await fetch(`${baseUrl}/api/admin/products`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const adminListBody = await adminListRes.json();
+      assert.equal(adminListRes.status, 200);
+      assert.ok(adminListBody.summary.totalProducts >= 101);
+      assert.ok(adminListBody.summary.inventoryValue > 0);
+      assert.equal(adminListBody.summary.byCategory.length, 7);
 
       const fetchedProd = (await (await fetch(`${baseUrl}/api/products/${createdProd.id}`)).json()).data;
       assert.equal(fetchedProd.price, 890000);
       assert.equal(fetchedProd.stock, 12);
+      assert.equal(fetchedProd.specs.Pin, '40 giờ');
 
       // Delete product
       const delRes = await fetch(`${baseUrl}/api/admin/products/${createdProd.id}`, {

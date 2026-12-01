@@ -189,63 +189,236 @@
       </div>
     </div>
 
-    <!-- TAB 2: PRODUCTS & STOCK -->
-    <section id="productsTabContent" class="hidden space-y-6">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="font-bold text-slate-900 text-sm sm:text-base">Thêm sản phẩm mới vào PostgreSQL</h2>
-          <span class="text-[11px] text-slate-400">Lưu xong tự động làm mới Redis cache</span>
+    <!-- TAB 2: PRODUCTS & STOCK DASHBOARD -->
+    <section id="productsTabContent" class="hidden space-y-5">
+      <!-- KPI Dashboard -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Tổng sản phẩm</div>
+          <div id="prodKpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div id="prodKpiActiveSplit" class="text-[11px] text-slate-500 mt-0.5">0 đang bán • 0 đang ẩn</div>
         </div>
-        <form id="addProductForm" onsubmit="handleCreateProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <input type="text" id="newProdName" required placeholder="Tên sản phẩm *" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <select id="newProdCat" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-            <option value="ai_device">Thiết bị AI</option>
-            <option value="wearable">Thiết bị đeo</option>
-            <option value="smarthome">Nhà thông minh</option>
-            <option value="accessories">Phụ kiện công nghệ</option>
-            <option value="software">Phần mềm & Bản quyền</option>
-            <option value="ai_pc">Mini PC & Workstation AI</option>
-            <option value="robotics">Robot & Tự động hóa</option>
-          </select>
-          <input type="number" id="newProdPrice" required min="0" placeholder="Giá bán (VNĐ) *" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="number" id="newProdOrigPrice" min="0" placeholder="Giá gốc (tùy chọn)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="number" id="newProdStock" required min="0" value="20" placeholder="Số lượng tồn kho" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="text" id="newProdVariants" placeholder="Biến thể (vd: Đen, Trắng)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="url" id="newProdImage" placeholder="Link ảnh (https://...)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="text" id="newProdBadge" placeholder="Nhãn (vd: Mới, Hot)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <input type="text" id="newProdDesc" placeholder="Mô tả ngắn sản phẩm..." class="sm:col-span-2 lg:col-span-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <button type="submit" class="py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition">
-            + Thêm sản phẩm
-          </button>
-        </form>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Tổng tồn kho & Giá trị</div>
+          <div id="prodKpiStockUnits" class="text-2xl font-extrabold text-blue-600 mt-1">0</div>
+          <div id="prodKpiInventoryVal" class="text-[11px] text-slate-500 mt-0.5">Ước tính: 0đ</div>
+        </div>
+        <div onclick="setProdStockFilter('low')" class="cursor-pointer bg-white hover:border-amber-300 p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm transition">
+          <div class="text-xs text-slate-500 font-semibold">Cảnh báo tồn kho</div>
+          <div id="prodKpiAlerts" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+          <div id="prodKpiAlertsSub" class="text-[11px] text-amber-700 mt-0.5">0 sắp hết (≤5) • 0 hết hàng</div>
+        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-semibold">Sức mua & Lượt xem</div>
+          <div id="prodKpiSold" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+          <div id="prodKpiViews" class="text-[11px] text-slate-500 mt-0.5">Tổng lượt xem (Redis): 0</div>
+        </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div class="flex flex-1 gap-2 items-center">
-            <input type="text" id="adminProdSearch" oninput="renderProductsTable()" placeholder="Tìm theo tên hoặc #ID sản phẩm..." class="flex-1 max-w-sm text-xs sm:text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-            <span id="adminProdCountBadge" class="text-xs font-bold text-slate-500">0 món</span>
+      <!-- Visual Breakdown Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-xs sm:text-sm">Phân bổ kho theo danh mục (bấm để lọc)</h3>
+            <button type="button" onclick="setProdCatFilter('all')" class="text-[11px] font-bold text-blue-600 hover:underline">Xem tất cả</button>
           </div>
-          <button onclick="loadAdminProducts()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
-            Tải lại
-          </button>
+          <div id="prodCategoryChart" class="space-y-2.5 text-xs"></div>
         </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-900 text-xs sm:text-sm">Theo dõi nhanh sản phẩm</h3>
+            <div class="flex gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+              <button type="button" id="insightTabTopBtn" onclick="switchProdInsightTab('top')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm">Nổi bật</button>
+              <button type="button" id="insightTabLowBtn" onclick="switchProdInsightTab('low')" class="px-2.5 py-1 rounded-md text-slate-500">Sắp hết kho</button>
+            </div>
+          </div>
+          <div id="prodInsightList" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Catalog Controls & Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+          <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            <div class="flex flex-wrap flex-1 gap-2 items-center">
+              <input type="text" id="adminProdSearch" oninput="renderProductsTable()" placeholder="Tìm theo tên, #ID, nhãn..." class="flex-1 min-w-[200px] max-w-sm text-xs sm:text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <select id="adminProdCatFilter" onchange="renderProductsTable()" class="text-xs sm:text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium">
+                <option value="all">Tất cả danh mục</option>
+                <option value="ai_device">Thiết bị AI</option>
+                <option value="wearable">Thiết bị đeo</option>
+                <option value="smarthome">Nhà thông minh</option>
+                <option value="accessories">Phụ kiện công nghệ</option>
+                <option value="software">Phần mềm & Bản quyền</option>
+                <option value="ai_pc">Mini PC & Workstation AI</option>
+                <option value="robotics">Robot & Tự động hóa</option>
+              </select>
+              <select id="adminProdSort" onchange="renderProductsTable()" class="text-xs sm:text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium">
+                <option value="id_asc">Sắp xếp: Mặc định (#ID)</option>
+                <option value="stock_asc">Tồn kho thấp → cao</option>
+                <option value="sold_desc">Bán chạy nhất</option>
+                <option value="views_desc">Xem nhiều nhất</option>
+                <option value="price_desc">Giá cao → thấp</option>
+                <option value="price_asc">Giá thấp → cao</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <span id="adminProdCountBadge" class="text-xs font-bold text-slate-500 px-2">0 món</span>
+              <button type="button" onclick="loadAdminProducts()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                Làm mới
+              </button>
+              <button type="button" onclick="openProductEditor()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm sản phẩm mới</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="prodStockPills" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold">
                 <th class="py-3 px-4">Sản phẩm</th>
-                <th class="py-3 px-4">Giá bán (VNĐ)</th>
-                <th class="py-3 px-4">Tồn kho</th>
-                <th class="py-3 px-4">Hiển thị</th>
+                <th class="py-3 px-4">Giá bán / Giá gốc</th>
+                <th class="py-3 px-4">Tồn kho & Nhập nhanh</th>
+                <th class="py-3 px-4">Hiệu suất</th>
+                <th class="py-3 px-4">Trạng thái</th>
                 <th class="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody id="productsTableBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+        <div id="emptyProductsNotice" class="hidden text-center py-12 text-sm text-slate-500">
+          Không có sản phẩm nào khớp bộ lọc.
+        </div>
       </div>
     </section>
+
+    <!-- FULL PRODUCT EDITOR MODAL (CREATE & EDIT) -->
+    <div id="productEditorModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeProductEditor()">
+      <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
+        <div class="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-5 py-4 flex items-center justify-between gap-3 z-10">
+          <div>
+            <h3 id="peModalTitle" class="font-extrabold text-slate-900 text-base sm:text-lg">Thêm sản phẩm mới</h3>
+            <p class="text-[11px] text-slate-500">Lưu vào Neon PostgreSQL & tự động làm mới cache Redis storefront</p>
+          </div>
+          <button type="button" onclick="closeProductEditor()" class="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form id="productEditorForm" onsubmit="submitProductEditor(event)" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs sm:text-sm">
+          <input type="hidden" id="peProdId" value="">
+
+          <!-- Left Column: Live Card Preview & Image Picker -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Xem trước hiển thị trên Shop</div>
+            <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+              <div class="relative aspect-square bg-slate-100">
+                <img id="pePreviewImg" src="/images/products/webcam.jpg" alt="Preview" onerror="this.src='/images/products/webcam.jpg'" class="w-full h-full object-cover">
+                <span id="pePreviewBadge" class="hidden absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-600 text-white shadow"></span>
+              </div>
+              <div class="p-3.5 space-y-1.5">
+                <div id="pePreviewCat" class="text-[10px] font-bold uppercase text-blue-600">Thiết bị AI</div>
+                <div id="pePreviewName" class="font-bold text-slate-900 text-sm line-clamp-2">Tên sản phẩm mới</div>
+                <div class="flex items-baseline gap-2">
+                  <span id="pePreviewPrice" class="font-extrabold text-blue-600 text-sm">0đ</span>
+                  <span id="pePreviewOrig" class="text-[11px] text-slate-400 line-through hidden"></span>
+                </div>
+                <div id="pePreviewVariants" class="flex flex-wrap gap-1 pt-1"></div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Chọn nhanh ảnh studio có sẵn</div>
+              <div class="grid grid-cols-4 gap-1.5" id="peQuickImageGrid"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Full Form Fields -->
+          <div class="lg:col-span-8 space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Tên sản phẩm *</label>
+                <input type="text" id="peName" required oninput="updateProductPreview()" placeholder="VD: NewAI Voice Hub Pro" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Danh mục *</label>
+                <select id="peCategory" onchange="updateProductPreview()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                  <option value="ai_device">Thiết bị AI</option>
+                  <option value="wearable">Thiết bị đeo</option>
+                  <option value="smarthome">Nhà thông minh</option>
+                  <option value="accessories">Phụ kiện công nghệ</option>
+                  <option value="software">Phần mềm & Bản quyền</option>
+                  <option value="ai_pc">Mini PC & Workstation AI</option>
+                  <option value="robotics">Robot & Tự động hóa</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Giá bán (VNĐ) *</label>
+                <input type="number" id="pePrice" required min="0" oninput="updateProductPreview()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Giá gốc (nếu giảm)</label>
+                <input type="number" id="peOrigPrice" min="0" oninput="updateProductPreview()" placeholder="Trống = không giảm" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Tồn kho *</label>
+                <input type="number" id="peStock" required min="0" value="20" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Trạng thái bán</label>
+                <select id="peIsActive" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                  <option value="true">Đang bán</option>
+                  <option value="false">Tạm ẩn khỏi shop</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Nhãn nổi bật (Badge)</label>
+                <input type="text" id="peBadge" oninput="updateProductPreview()" placeholder="VD: Bán chạy, Mới 2026, Hot Deal" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Biến thể (cách nhau dấu phẩy)</label>
+                <input type="text" id="peVariants" oninput="updateProductPreview()" placeholder="VD: Đen Titan, Trắng Sứ" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Link ảnh sản phẩm (https://... hoặc /images/products/...)</label>
+              <input type="text" id="peImage" oninput="updateProductPreview()" placeholder="/images/products/webcam.jpg hoặc https://..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs">
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Mô tả sản phẩm</label>
+              <textarea id="peDesc" rows="3" placeholder="Mô tả tính năng, công dụng nổi bật..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></textarea>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold uppercase text-slate-600">Thông số kỹ thuật (Specs)</label>
+                <button type="button" onclick="addSpecRow()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-blue-600 font-bold text-[11px]">+ Thêm thông số</button>
+              </div>
+              <div id="peSpecsContainer" class="space-y-2"></div>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="closeProductEditor()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Hủy</button>
+              <button type="submit" id="peSubmitBtn" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Lưu sản phẩm</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- TAB 3: VOUCHERS -->
     <section id="vouchersTabContent" class="hidden space-y-6">
@@ -845,99 +1018,471 @@
       }
     }
 
-    // --- Products ---
+    // --- Products & Inventory Dashboard ---
+    let productSummary = null;
+    let activeProdStockFilter = 'all';
+    let activeProdInsightTab = 'top';
+    let productCategoryNames = {
+      ai_device: 'Thiết bị AI',
+      wearable: 'Thiết bị đeo',
+      smarthome: 'Nhà thông minh',
+      accessories: 'Phụ kiện công nghệ',
+      software: 'Phần mềm & Bản quyền',
+      ai_pc: 'Mini PC & Workstation AI',
+      robotics: 'Robot & Tự động hóa'
+    };
+
+    const BUILTIN_PRODUCT_IMAGES = [
+      { label: 'Robot hút bụi', url: '/images/products/robot-vacuum.jpg' },
+      { label: 'Nhẫn AI', url: '/images/products/smart-ring.jpg' },
+      { label: 'Quạt cổ', url: '/images/products/neck-fan.jpg' },
+      { label: 'Lọc không khí', url: '/images/products/air-purifier.jpg' },
+      { label: 'Máy chiếu', url: '/images/products/mini-projector.jpg' },
+      { label: 'Pet Feeder', url: '/images/products/pet-feeder.jpg' },
+      { label: 'Webcam 4K', url: '/images/products/webcam.jpg' },
+      { label: 'Micro', url: '/images/products/podcast-mic.jpg' },
+      { label: 'USB-C Hub', url: '/images/products/usbc-hub.jpg' },
+      { label: 'Ổ cắm/CT', url: '/images/products/smart-plug-switch.jpg' },
+      { label: 'Balo Tech', url: '/images/products/tech-backpack.jpg' }
+    ];
+
     async function loadAdminProducts() {
       const res = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${adminToken}` } });
       if (res.status === 401) return logoutAdmin();
       const data = await res.json();
       if (!data.success) return;
       allAdminProducts = data.data || [];
+      productSummary = data.summary || null;
+      if (data.categories) productCategoryNames = data.categories;
+      renderProductsDashboard();
+      renderProdStockPills();
       renderProductsTable();
+      if (window.lucide) lucide.createIcons();
     }
 
-    function renderProductsTable() {
-      const q = (document.getElementById('adminProdSearch')?.value || '').trim().toLowerCase();
-      const filtered = allAdminProducts.filter(p => {
-        if (!q) return true;
-        return `${p.id} ${p.name} ${p.categoryName}`.toLowerCase().includes(q);
-      });
-      document.getElementById('adminProdCountBadge').textContent = `${filtered.length} / ${allAdminProducts.length} món`;
+    function renderProductsDashboard() {
+      const s = productSummary;
+      if (!s) return;
 
-      const tbody = document.getElementById('productsTableBody');
-      tbody.innerHTML = filtered
-        .map(
-          p => `
-        <tr class="hover:bg-slate-50/70">
-          <td class="py-3 px-4">
-            <div class="flex items-center gap-3">
-              <img src="${escapeHtml(p.image)}" alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0">
-              <div>
-                <div class="font-bold text-slate-900">${escapeHtml(p.name)}</div>
-                <div class="text-[11px] text-slate-500">#${p.id} • ${escapeHtml(p.categoryName)}</div>
+      document.getElementById('prodKpiTotal').textContent = s.totalProducts;
+      document.getElementById('prodKpiActiveSplit').textContent = `${s.activeProducts} đang bán • ${s.hiddenProducts} đang ẩn`;
+      document.getElementById('prodKpiStockUnits').textContent = `${Number(s.totalStockUnits).toLocaleString('vi-VN')} cái`;
+      document.getElementById('prodKpiInventoryVal').textContent = `Ước tính: ${formatVND(s.inventoryValue)}`;
+      document.getElementById('prodKpiAlerts').textContent = s.lowStockCount + s.outOfStockCount;
+      document.getElementById('prodKpiAlertsSub').textContent = `${s.lowStockCount} sắp hết (≤5) • ${s.outOfStockCount} hết hàng`;
+      document.getElementById('prodKpiSold').textContent = `${s.totalSoldUnits} đã bán`;
+      document.getElementById('prodKpiViews').textContent = `Tổng lượt xem (Redis): ${Number(s.totalViews || 0).toLocaleString('vi-VN')}`;
+
+      const maxCount = Math.max(1, ...(s.byCategory || []).map(c => c.count));
+      document.getElementById('prodCategoryChart').innerHTML = (s.byCategory || [])
+        .map(c => {
+          const pct = Math.round((c.count / maxCount) * 100);
+          return `
+          <div onclick="setProdCatFilter('${escapeHtml(c.slug)}')" class="cursor-pointer group">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="font-bold text-slate-700 group-hover:text-blue-600">${escapeHtml(c.name)}</span>
+              <span class="text-slate-500">${c.count} món • Tồn ${c.stockUnits}${c.soldUnits > 0 ? ` • Bán ${c.soldUnits}` : ''}</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-blue-500 group-hover:bg-blue-600 transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      renderProdInsightList();
+    }
+
+    function switchProdInsightTab(tab) {
+      activeProdInsightTab = tab;
+      const topBtn = document.getElementById('insightTabTopBtn');
+      const lowBtn = document.getElementById('insightTabLowBtn');
+      if (tab === 'top') {
+        topBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm';
+        lowBtn.className = 'px-2.5 py-1 rounded-md text-slate-500';
+      } else {
+        lowBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm';
+        topBtn.className = 'px-2.5 py-1 rounded-md text-slate-500';
+      }
+      renderProdInsightList();
+    }
+
+    function renderProdInsightList() {
+      const el = document.getElementById('prodInsightList');
+      if (!el || !productSummary) return;
+
+      if (activeProdInsightTab === 'low') {
+        const items = productSummary.lowStockAlerts || [];
+        if (items.length === 0) {
+          el.innerHTML = '<div class="py-6 text-center text-slate-400">Tuyệt vời! Hiện không có sản phẩm nào sắp hết hàng (≤5).</div>';
+          return;
+        }
+        el.innerHTML = items
+          .map(
+            item => `
+          <div onclick="openProductEditor(${item.id})" class="cursor-pointer flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-amber-50 border border-slate-100 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${escapeHtml(item.image)}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-800 truncate">${escapeHtml(item.name)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(item.categoryName)}</div>
               </div>
             </div>
-          </td>
-          <td class="py-3 px-4">
-            <input type="number" id="prodPrice-${p.id}" value="${p.price}" min="0" class="w-28 text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-bold">
-          </td>
-          <td class="py-3 px-4">
-            <input type="number" id="prodStock-${p.id}" value="${p.stock}" min="0" class="w-20 text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-bold">
-          </td>
-          <td class="py-3 px-4">
-            <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-              <input type="checkbox" id="prodActive-${p.id}" ${p.isActive !== false ? 'checked' : ''} class="rounded text-blue-600">
-              <span>Đang bán</span>
-            </label>
-          </td>
-          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-            <button onclick="saveProductRow(${p.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Lưu</button>
-            <button onclick="deleteProductRow(${p.id}, '${escapeHtml(p.name)}')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition">Xóa</button>
-          </td>
-        </tr>
-      `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${item.stock === 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">Còn ${item.stock}</span>
+              <button type="button" onclick="event.stopPropagation(); quickAdjustStock(${item.id}, 10)" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">+10</button>
+            </div>
+          </div>`
+          )
+          .join('');
+        return;
+      }
+
+      const top = productSummary.topSelling || [];
+      if (top.length === 0) {
+        el.innerHTML = '<div class="py-6 text-center text-slate-400">Chưa có dữ liệu bán hàng hoặc lượt xem sản phẩm.</div>';
+        return;
+      }
+      el.innerHTML = top
+        .map(
+          item => `
+        <div onclick="openProductEditor(${item.id})" class="cursor-pointer flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-50 border border-slate-100 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${escapeHtml(item.image)}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-800 truncate">${escapeHtml(item.name)}</div>
+              <div class="text-[11px] text-slate-500">Tồn kho: ${item.stock}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-bold text-emerald-700">${item.soldCount} đã bán</div>
+            <div class="text-[11px] text-slate-400">${item.views} lượt xem</div>
+          </div>
+        </div>`
         )
         .join('');
     }
 
-    async function handleCreateProduct(e) {
+    function setProdCatFilter(slug) {
+      const sel = document.getElementById('adminProdCatFilter');
+      if (sel) sel.value = slug;
+      renderProductsTable();
+    }
+
+    function setProdStockFilter(key) {
+      activeProdStockFilter = key;
+      renderProdStockPills();
+      renderProductsTable();
+    }
+
+    function matchProdStockPill(p, key) {
+      if (key === 'all') return true;
+      if (key === 'in_stock') return p.stock > 5 && p.isActive !== false;
+      if (key === 'low') return p.stock > 0 && p.stock <= 5;
+      if (key === 'out') return p.stock === 0;
+      if (key === 'hidden') return p.isActive === false;
+      return true;
+    }
+
+    function renderProdStockPills() {
+      const container = document.getElementById('prodStockPills');
+      if (!container) return;
+      const pills = [
+        { key: 'all', label: 'Tất cả' },
+        { key: 'in_stock', label: 'Sẵn hàng (>5)' },
+        { key: 'low', label: 'Sắp hết (1-5)' },
+        { key: 'out', label: 'Hết hàng (0)' },
+        { key: 'hidden', label: 'Đang ẩn' }
+      ];
+      container.innerHTML = pills
+        .map(pill => {
+          const count = allAdminProducts.filter(p => matchProdStockPill(p, pill.key)).length;
+          const active = activeProdStockFilter === pill.key;
+          const cls = active
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
+          return `<button type="button" onclick="setProdStockFilter('${pill.key}')" class="px-3 py-1 rounded-full border font-bold transition flex items-center gap-1.5 ${cls}">
+            <span>${escapeHtml(pill.label)}</span>
+            <span class="px-1.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${count}</span>
+          </button>`;
+        })
+        .join('');
+    }
+
+    function renderProductsTable() {
+      const q = (document.getElementById('adminProdSearch')?.value || '').trim().toLowerCase();
+      const catFilter = document.getElementById('adminProdCatFilter')?.value || 'all';
+      const sortBy = document.getElementById('adminProdSort')?.value || 'id_asc';
+
+      let filtered = allAdminProducts.filter(p => {
+        if (catFilter !== 'all' && p.category !== catFilter) return false;
+        if (!matchProdStockPill(p, activeProdStockFilter)) return false;
+        if (q) {
+          const hay = `${p.id} ${p.name} ${p.categoryName} ${p.badge || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sortBy === 'stock_asc') filtered.sort((a, b) => a.stock - b.stock);
+      else if (sortBy === 'sold_desc') filtered.sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0));
+      else if (sortBy === 'views_desc') filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
+      else if (sortBy === 'price_desc') filtered.sort((a, b) => b.price - a.price);
+      else if (sortBy === 'price_asc') filtered.sort((a, b) => a.price - b.price);
+      else filtered.sort((a, b) => a.id - b.id);
+
+      document.getElementById('adminProdCountBadge').textContent = `${filtered.length} / ${allAdminProducts.length} món`;
+
+      const tbody = document.getElementById('productsTableBody');
+      const emptyEl = document.getElementById('emptyProductsNotice');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      tbody.innerHTML = filtered
+        .map(p => {
+          const stockBadge =
+            p.stock === 0
+              ? 'bg-red-100 text-red-700'
+              : p.stock <= 5
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-700';
+          const discountPct =
+            p.originalPrice && p.originalPrice > p.price
+              ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)
+              : 0;
+          const variantText = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants.slice(0, 2).join(', ') : '';
+
+          return `
+        <tr onclick="openProductEditor(${p.id})" class="hover:bg-blue-50/40 cursor-pointer transition align-middle">
+          <td class="py-3 px-4 min-w-[240px]">
+            <div class="flex items-center gap-3">
+              <img src="${escapeHtml(p.image)}" alt="" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 line-clamp-1">${escapeHtml(p.name)}</div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                  <span class="font-mono font-bold text-slate-600">#${p.id}</span>
+                  <span>• ${escapeHtml(p.categoryName)}</span>
+                  ${p.badge ? `<span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">${escapeHtml(p.badge)}</span>` : ''}
+                </div>
+                ${variantText ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">Phân loại: ${escapeHtml(variantText)}${p.variants.length > 2 ? ` +${p.variants.length - 2}` : ''}</div>` : ''}
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <div class="font-extrabold text-slate-900">${formatVND(p.price)}</div>
+            ${p.originalPrice && p.originalPrice > p.price ? `<div class="text-[11px] text-slate-400 line-through">${formatVND(p.originalPrice)} <span class="no-underline text-red-600 font-bold">-${discountPct}%</span></div>` : '<div class="text-[10px] text-slate-400">Giá niêm yết</div>'}
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="quickAdjustStock(${p.id}, -1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${stockBadge}">${p.stock}</span>
+              <button type="button" onclick="quickAdjustStock(${p.id}, 1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
+              <button type="button" onclick="quickAdjustStock(${p.id}, 10)" class="px-1.5 h-6 rounded-lg bg-blue-50 hover:bg-blue-100 font-bold text-[10px] text-blue-700">+10</button>
+            </div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap text-xs">
+            <div class="font-bold text-slate-800">${p.soldCount || 0} đã bán</div>
+            <div class="text-[11px] text-slate-500">${p.views || 0} xem • ★${p.rating || 5}</div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap" onclick="event.stopPropagation()">
+            <button type="button" onclick="toggleProductActive(${p.id}, ${p.isActive === false})" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${p.isActive !== false ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}">
+              ${p.isActive !== false ? '● Đang bán' : '○ Đang ẩn'}
+            </button>
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5" onclick="event.stopPropagation()">
+            <button type="button" onclick="openProductEditor(${p.id})" class="px-3 py-1.5 bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition">Sửa</button>
+            <button type="button" onclick="deleteProductRow(${p.id}, '${escapeHtml(p.name)}')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-xl transition">Xóa</button>
+          </td>
+        </tr>
+      `;
+        })
+        .join('');
+    }
+
+    async function quickAdjustStock(id, delta) {
+      const p = allAdminProducts.find(item => item.id === id);
+      if (!p) return;
+      const nextStock = Math.max(0, Number(p.stock) + delta);
+      const res = await fetch(`/api/admin/products/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ stock: nextStock })
+      });
+      if (res.ok) await loadAdminProducts();
+      else alert('Không thể cập nhật tồn kho');
+    }
+
+    async function toggleProductActive(id, nextActive) {
+      const res = await fetch(`/api/admin/products/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ isActive: nextActive })
+      });
+      if (res.ok) await loadAdminProducts();
+      else alert('Không thể đổi trạng thái hiển thị');
+    }
+
+    function addSpecRow(keyVal = '', valueVal = '') {
+      const container = document.getElementById('peSpecsContainer');
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center pe-spec-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Tên thông số (vd: Pin)" value="${escapeHtml(keyVal)}" class="col-span-5 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold pe-spec-key">
+        <input type="text" placeholder="Giá trị (vd: 5000mAh)" value="${escapeHtml(valueVal)}" class="col-span-6 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs pe-spec-val">
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs">×</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function renderQuickImagePicker() {
+      const grid = document.getElementById('peQuickImageGrid');
+      if (!grid) return;
+      grid.innerHTML = BUILTIN_PRODUCT_IMAGES.map(
+        img => `
+        <button type="button" onclick="selectBuiltinImage('${escapeHtml(img.url)}')" title="${escapeHtml(img.label)}" class="rounded-xl overflow-hidden border border-slate-200 hover:border-blue-500 transition bg-slate-50 text-center">
+          <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.label)}" class="w-full aspect-square object-cover">
+        </button>`
+      ).join('');
+    }
+
+    function selectBuiltinImage(url) {
+      document.getElementById('peImage').value = url;
+      updateProductPreview();
+    }
+
+    function updateProductPreview() {
+      const name = document.getElementById('peName').value.trim() || 'Tên sản phẩm mới';
+      const cat = document.getElementById('peCategory').value;
+      const price = Number(document.getElementById('pePrice').value || 0);
+      const orig = Number(document.getElementById('peOrigPrice').value || 0);
+      const badge = document.getElementById('peBadge').value.trim();
+      const img = document.getElementById('peImage').value.trim() || '/images/products/webcam.jpg';
+      const variantsRaw = document.getElementById('peVariants').value;
+      const variants = variantsRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+      document.getElementById('pePreviewImg').src = img;
+      document.getElementById('pePreviewCat').textContent = productCategoryNames[cat] || cat;
+      document.getElementById('pePreviewName').textContent = name;
+      document.getElementById('pePreviewPrice').textContent = formatVND(price);
+
+      const origEl = document.getElementById('pePreviewOrig');
+      if (orig > price) {
+        origEl.textContent = formatVND(orig);
+        origEl.classList.remove('hidden');
+      } else {
+        origEl.classList.add('hidden');
+      }
+
+      const badgeEl = document.getElementById('pePreviewBadge');
+      if (badge) {
+        badgeEl.textContent = badge;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+
+      document.getElementById('pePreviewVariants').innerHTML = variants
+        .slice(0, 3)
+        .map(v => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${escapeHtml(v)}</span>`)
+        .join('');
+    }
+
+    function openProductEditor(productId = null) {
+      renderQuickImagePicker();
+      const specsContainer = document.getElementById('peSpecsContainer');
+      specsContainer.innerHTML = '';
+
+      const p = productId ? allAdminProducts.find(item => item.id === productId) : null;
+      if (p) {
+        document.getElementById('peModalTitle').textContent = `Sửa sản phẩm #${p.id}`;
+        document.getElementById('peSubmitBtn').textContent = 'Lưu thay đổi';
+        document.getElementById('peProdId').value = String(p.id);
+        document.getElementById('peName').value = p.name || '';
+        document.getElementById('peCategory').value = p.category || 'ai_device';
+        document.getElementById('pePrice').value = p.price ?? 0;
+        document.getElementById('peOrigPrice').value = p.originalPrice ?? '';
+        document.getElementById('peStock').value = p.stock ?? 0;
+        document.getElementById('peIsActive').value = p.isActive !== false ? 'true' : 'false';
+        document.getElementById('peBadge').value = p.badge || '';
+        document.getElementById('peVariants').value = Array.isArray(p.variants) ? p.variants.join(', ') : '';
+        document.getElementById('peImage').value = p.image || '';
+        document.getElementById('peDesc').value = p.description || '';
+
+        const specEntries = p.specs && typeof p.specs === 'object' ? Object.entries(p.specs) : [];
+        if (specEntries.length > 0) {
+          for (const [k, v] of specEntries) addSpecRow(k, v);
+        } else {
+          addSpecRow('Thông số chính', '');
+        }
+      } else {
+        document.getElementById('peModalTitle').textContent = 'Thêm sản phẩm mới';
+        document.getElementById('peSubmitBtn').textContent = '+ Tạo sản phẩm';
+        document.getElementById('productEditorForm').reset();
+        document.getElementById('peProdId').value = '';
+        document.getElementById('peStock').value = '20';
+        document.getElementById('peIsActive').value = 'true';
+        document.getElementById('peImage').value = '/images/products/webcam.jpg';
+        addSpecRow('Thông số chính', '');
+        addSpecRow('Bảo hành', '12 tháng chính hãng');
+      }
+
+      updateProductPreview();
+      const modal = document.getElementById('productEditorModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeProductEditor() {
+      const modal = document.getElementById('productEditorModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function submitProductEditor(e) {
       e.preventDefault();
+      const idVal = document.getElementById('peProdId').value.trim();
+      const specs = {};
+      document.querySelectorAll('.pe-spec-row').forEach(row => {
+        const k = row.querySelector('.pe-spec-key')?.value?.trim();
+        const v = row.querySelector('.pe-spec-val')?.value?.trim();
+        if (k && v) specs[k] = v;
+      });
+
       const payload = {
-        name: document.getElementById('newProdName').value.trim(),
-        category: document.getElementById('newProdCat').value,
-        price: Number(document.getElementById('newProdPrice').value),
-        originalPrice: document.getElementById('newProdOrigPrice').value || null,
-        stock: Number(document.getElementById('newProdStock').value),
-        variants: document.getElementById('newProdVariants').value,
-        image: document.getElementById('newProdImage').value.trim(),
-        badge: document.getElementById('newProdBadge').value.trim(),
-        description: document.getElementById('newProdDesc').value.trim()
+        name: document.getElementById('peName').value.trim(),
+        category: document.getElementById('peCategory').value,
+        price: Number(document.getElementById('pePrice').value),
+        originalPrice: document.getElementById('peOrigPrice').value.trim() || null,
+        stock: Number(document.getElementById('peStock').value),
+        isActive: document.getElementById('peIsActive').value === 'true',
+        badge: document.getElementById('peBadge').value.trim(),
+        variants: document.getElementById('peVariants').value,
+        image: document.getElementById('peImage').value.trim(),
+        description: document.getElementById('peDesc').value.trim(),
+        specs
       };
-      const res = await fetch('/api/admin/products', {
-        method: 'POST',
+
+      const url = idVal ? `/api/admin/products/${idVal}` : '/api/admin/products';
+      const method = idVal ? 'PATCH' : 'POST';
+
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        document.getElementById('addProductForm').reset();
-        document.getElementById('newProdStock').value = '20';
+        closeProductEditor();
         await loadAdminProducts();
-        alert('Đã thêm sản phẩm mới thành công!');
-      } else alert(data.message || 'Không thể thêm sản phẩm');
-    }
-
-    async function saveProductRow(id) {
-      const price = Number(document.getElementById(`prodPrice-${id}`).value);
-      const stock = Number(document.getElementById(`prodStock-${id}`).value);
-      const isActive = document.getElementById(`prodActive-${id}`).checked;
-      const res = await fetch(`/api/admin/products/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ price, stock, isActive })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) await loadAdminProducts();
-      else alert(data.message || 'Lỗi lưu sản phẩm');
+      } else {
+        alert(data.message || 'Không thể lưu sản phẩm');
+      }
     }
 
     async function deleteProductRow(id, name) {

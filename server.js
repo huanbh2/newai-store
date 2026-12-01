@@ -39,6 +39,7 @@ const {
   storeOrderIdempotencyResult,
   checkRateLimit,
   recordProductView,
+  getTrendingProductScores,
   getCacheStats
 } = require('./lib/cache');
 const { isMailConfigured, sendOrderEmails, sendPaymentConfirmedEmail } = require('./lib/mailer');
@@ -777,11 +778,97 @@ app.post('/api/admin/cleanup', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Product CRUD
+// Admin Product CRUD + Analytics Dashboard
 app.get('/api/admin/products', requireAdmin, async (req, res) => {
   try {
-    const data = await listProducts({ includeInactive: true });
-    return res.json({ success: true, categories: CATEGORY_MAP, data });
+    const [products, orders, trendingScores] = await Promise.all([
+      listProducts({ includeInactive: true }),
+      listOrders(200),
+      getTrendingProductScores(500)
+    ]);
+
+    const soldMap = new Map();
+    const revMap = new Map();
+    for (const o of orders) {
+      if (o.fulfillmentStatus === 'cancelled' || o.status === 'Đã hủy') continue;
+      for (const item of o.items || []) {
+        const pid = Number(item.id);
+        const qty = Number(item.quantity) || 0;
+        const rev = (Number(item.price) || 0) * qty;
+        soldMap.set(pid, (soldMap.get(pid) || 0) + qty);
+        revMap.set(pid, (revMap.get(pid) || 0) + rev);
+      }
+    }
+
+    const enriched = products.map(p => ({
+      ...p,
+      soldCount: soldMap.get(p.id) || 0,
+      revenue: revMap.get(p.id) || 0,
+      views: trendingScores.get(p.id) || 0
+    }));
+
+    const byCategoryMap = new Map();
+    for (const [slug, name] of Object.entries(CATEGORY_MAP)) {
+      byCategoryMap.set(slug, { slug, name, count: 0, stockUnits: 0, inventoryValue: 0, soldUnits: 0 });
+    }
+    let totalStockUnits = 0;
+    let inventoryValue = 0;
+    let activeProducts = 0;
+    let hiddenProducts = 0;
+    let lowStockCount = 0;
+    let outOfStockCount = 0;
+    let totalSoldUnits = 0;
+    let totalViews = 0;
+
+    for (const p of enriched) {
+      totalStockUnits += p.stock;
+      inventoryValue += p.price * p.stock;
+      totalSoldUnits += p.soldCount;
+      totalViews += p.views;
+      if (p.isActive !== false) activeProducts++;
+      else hiddenProducts++;
+      if (p.stock === 0) outOfStockCount++;
+      else if (p.stock <= 5) lowStockCount++;
+
+      const catEntry = byCategoryMap.get(p.category) || {
+        slug: p.category,
+        name: p.categoryName || p.category,
+        count: 0,
+        stockUnits: 0,
+        inventoryValue: 0,
+        soldUnits: 0
+      };
+      catEntry.count += 1;
+      catEntry.stockUnits += p.stock;
+      catEntry.inventoryValue += p.price * p.stock;
+      catEntry.soldUnits += p.soldCount;
+      byCategoryMap.set(p.category, catEntry);
+    }
+
+    const summary = {
+      totalProducts: enriched.length,
+      activeProducts,
+      hiddenProducts,
+      totalStockUnits,
+      inventoryValue,
+      lowStockCount,
+      outOfStockCount,
+      totalSoldUnits,
+      totalViews,
+      byCategory: Array.from(byCategoryMap.values()),
+      topSelling: [...enriched]
+        .filter(p => p.soldCount > 0 || p.views > 0)
+        .sort((a, b) => b.soldCount - a.soldCount || b.views - a.views)
+        .slice(0, 5)
+        .map(p => ({ id: p.id, name: p.name, soldCount: p.soldCount, views: p.views, stock: p.stock, image: p.image })),
+      lowStockAlerts: [...enriched]
+        .filter(p => p.isActive !== false && p.stock <= 5)
+        .sort((a, b) => a.stock - b.stock)
+        .slice(0, 8)
+        .map(p => ({ id: p.id, name: p.name, stock: p.stock, categoryName: p.categoryName, image: p.image }))
+    };
+
+    return res.json({ success: true, categories: CATEGORY_MAP, summary, data: enriched });
   } catch (err) {
     console.error('GET /api/admin/products error:', err.message);
     return res.status(500).json({ success: false, message: 'Lỗi tải danh sách sản phẩm' });
